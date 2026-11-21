@@ -24,14 +24,14 @@
 <body>
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="/join/" aria-label="FrescoKart"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span>Fresco<span class="k">Kart</span></span></a>
+    <a class="brand" href="/join/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span>Fresco<span class="k">Kart</span></span></a>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="ml" aria-pressed="false" lang="ml">മലയാളം</button>
     </div>
   </div>
 </header>
-<div class="board" aria-hidden="true">
+<div class="board" aria-hidden="true" translate="no">
   <span class="board-tag"><i></i><span data-t="board_tag">KERALA'S FAVOURITES</span></span>
   <div class="board-roll"><div class="track"><span>MATHI · AYALA · NEYMEEN · CHEMMEEN · KARIMEEN · CHICKEN · MUTTON · TOMATO · ONION · CURRY LEAVES · COCONUT · EGGS · </span><span>MATHI · AYALA · NEYMEEN · CHEMMEEN · KARIMEEN · CHICKEN · MUTTON · TOMATO · ONION · CURRY LEAVES · COCONUT · EGGS · </span></div></div>
 </div>
@@ -118,28 +118,41 @@
     </form>
 
     <section id="done" class="card done" hidden aria-live="polite">
-      <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
-      <h2 id="d_title"></h2>
-      <p id="d_sub" class="sub"></p>
-      <div class="meter big" id="d_meter" hidden><span class="bar"><i></i></span><span class="cnt mono"></span></div>
-      <p id="d_left" class="left"></p>
-      <div class="actions">
-        <a id="share" class="btn share" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg>
-          <span id="share_text">Share with neighbours</span></a>
-        <button id="copy" class="btn ghost" type="button" data-t="copy">Copy link</button>
+      <div class="done-head">
+        <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+        <h2 id="d_title"></h2>
+        <p id="d_sub" class="sub"></p>
       </div>
-      <p class="mylink mono" id="mylink"></p>
+      <div class="prog" id="d_prog" hidden>
+        <div class="prog-top"><span class="prog-lbl" id="d_lbl"></span><span class="rank-chip" id="d_rank" hidden></span></div>
+        <div class="prog-num" translate="no"><b id="d_n"></b><span id="d_of"></span></div>
+        <span class="bar"><i id="d_bar"></i></span>
+        <p class="prog-left" id="d_left"></p>
+      </div>
+      <a id="share" class="btn share" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg>
+        <span id="share_text">Invite neighbours on WhatsApp</span></a>
+      <div class="linkrow">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+        <span class="mono" id="mylink" translate="no"></span>
+        <button id="copy" class="copybtn" type="button" data-t="copy">Copy</button>
+      </div>
       <p id="brought" class="brought"></p>
-      <a id="group" class="btn group" target="_blank" rel="noopener"></a>
-      <p class="hint center" id="group_hint"></p>
+      <a id="group" class="rowlink" target="_blank" rel="noopener">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/></svg></span>
+        <span class="rl-txt"><b id="group_t"></b><small id="group_hint"></small></span>
+        <span class="chev" aria-hidden="true">›</span>
+      </a>
     </section>
 
-    <section id="more" class="card" hidden>
-      <h3 data-t="m_title">Help us start right</h3>
-      <p class="hint" data-t="m_sub">30 seconds. Everything here is optional.</p>
-      <div id="more_body"></div>
-      <button class="cta green" type="button" id="more_save" data-t="save">Save answers</button>
+    <section id="more" class="card more" hidden>
+      <div class="more-head"><h3 data-t="m_title">Help us start right</h3><span class="mono quick" data-t="m_time">30 SEC</span></div>
+      <p class="hint" id="m_sub" data-t="m_sub">A few quick questions. They decide which shops we bring first.</p>
+      <button type="button" class="btn outline" id="more_open" data-t="m_open">Answer now</button>
+      <div id="more_form" hidden>
+        <div id="more_body"></div>
+        <button class="cta green" type="button" id="more_save" data-t="save">Save answers</button>
+      </div>
       <p id="more_msg" class="okmsg" role="status" hidden></p>
     </section>
 
@@ -171,7 +184,7 @@
 </div>
 
 <footer class="foot">
-  <a class="brand small" href="/join/" aria-label="FrescoKart"><img src="/img/symbol-colour.svg" alt="" width="22" height="21"><span>Fresco<span class="k">Kart</span></span></a>
+  <a class="brand small" href="/join/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="22" height="21"><span>Fresco<span class="k">Kart</span></span></a>
   <p><a id="f_wa" href="https://wa.me/918157863503" target="_blank" rel="noopener" data-t="f_wa">WhatsApp us</a> · <a href="/privacy.html" data-t="f_privacy">Privacy</a></p>
   <p class="made" data-t="made">Made in Kerala</p>
 </footer>

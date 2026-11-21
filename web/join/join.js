@@ -39,19 +39,26 @@
       d_rider: "You're registered as a rider for {area}", d_rider_sub: "We'll call you before we start, to explain shifts and pay.",
       left: "{r} more homes and {area} is ready for FrescoKart.",
       reached: "{area} has reached its goal! We'll message you about the start date.",
-      share_btn_customer: "Share with neighbours", share_btn_shop: "Share with other shops", share_btn_rider: "Share with friends",
-      copy: "Copy link", copied: "Link copied",
+      share_btn_customer: "Invite neighbours on WhatsApp", share_btn_shop: "Invite other shops on WhatsApp", share_btn_rider: "Invite friends on WhatsApp",
+      copy: "Copy", copied: "Copied",
+      j_title: "You're on the list!", j_shop: "Your shop is registered!", j_rider: "You're registered as a rider!",
+      j_where: "{place}, {district}", j_home: "Home #{n} in {place}, {district}",
+      p_customer: "{area} area", p_shop: "Shops in {area}", p_rider: "Riders in {area}",
+      p_of_customer: "of {t} homes", p_of_shop: "of {t} shops", p_of_rider: "of {t} riders",
+      p_rank: "#{rank} in Kerala", p_left: "{r} more homes and we can start here.", p_reached: "Goal reached! We'll message you the start date.",
+      m_time: "30 SEC", m_open: "Answer now", m_done: "Thanks! Your answers are saved.", m_edit: "Edit answers",
+      g_join: "Join the {area} WhatsApp group", g_join_shop: "Join the shop owners' group", g_join_rider: "Join the riders' group",
       brought: "{n} people joined with your link. Thank you!", brought1: "1 person joined with your link. Thank you!",
-      brought0: "Everyone who joins with your link moves {area} up the list.",
+      brought0: "Every neighbour who joins with your link moves {area} up.",
       share_customer: "I've joined FrescoKart's list for {area}: fresh fish, meat and vegetables from our nearby shops, delivered home. The more homes join, the sooner it starts here. Join: {link}",
       share_shop: "FrescoKart is bringing orders from nearby homes to local shops in {area}. Register your shop: {link}",
       share_rider: "FrescoKart is looking for delivery riders in {area}. Short local trips, pick your hours. Register: {link}",
       share_generic: "FrescoKart is coming to Kerala: fresh fish, meat and vegetables from nearby shops, delivered home. Join the list for your place: {link}",
       group_customer: "Join the {area} WhatsApp group", group_shop: "Join the shop owners' WhatsApp group",
       group_rider: "Join the riders' WhatsApp group", msg_us: "Say hi to us on WhatsApp",
-      save_no: "Save our number so our updates reach you.", group_hint: "Updates about {area}, one message a day at most.",
+      save_no: "So our updates reach you", group_hint: "Updates about {area}, one message a day at most",
       hi_msg: "Hi FrescoKart! I just joined the list for {area}.",
-      m_title: "Help us start right", m_sub: "30 seconds. Everything here is optional.",
+      m_title: "Help us start right", m_sub: "A few quick questions. They decide which shops we bring first.",
       q_buys: "What do you usually buy?",
       b_fish: "Fish", b_chicken: "Chicken", b_mutton: "Mutton", b_beef: "Beef", b_vegetables: "Vegetables",
       b_fruits: "Fruits", b_groceries: "Groceries", b_eggs: "Eggs",
@@ -112,19 +119,26 @@
       d_rider: "{area} ഏരിയയിൽ റൈഡറായി രജിസ്റ്റർ ചെയ്തു", d_rider_sub: "തുടങ്ങും മുൻപ് ഷിഫ്റ്റും പേയ്‌മെന്റും വിശദീകരിക്കാൻ ഞങ്ങൾ വിളിക്കാം.",
       left: "{r} വീടുകൾ കൂടി ചേർന്നാൽ {area} FrescoKart-ന് റെഡി.",
       reached: "{area} ലക്ഷ്യം കടന്നു! തുടങ്ങുന്ന തീയതി ഞങ്ങൾ അറിയിക്കാം.",
-      share_btn_customer: "അയൽക്കാർക്ക് അയക്കൂ", share_btn_shop: "മറ്റ് കടക്കാർക്കും അയക്കൂ", share_btn_rider: "കൂട്ടുകാർക്ക് അയക്കൂ",
-      copy: "ലിങ്ക് കോപ്പി", copied: "കോപ്പി ചെയ്തു",
+      share_btn_customer: "അയൽക്കാരെ വാട്സ്ആപ്പിൽ ക്ഷണിക്കൂ", share_btn_shop: "മറ്റ് കടക്കാരെ വാട്സ്ആപ്പിൽ ക്ഷണിക്കൂ", share_btn_rider: "കൂട്ടുകാരെ വാട്സ്ആപ്പിൽ ക്ഷണിക്കൂ",
+      copy: "കോപ്പി", copied: "കോപ്പി ചെയ്തു",
+      j_title: "നിങ്ങൾ ലിസ്റ്റിലുണ്ട്!", j_shop: "നിങ്ങളുടെ കട രജിസ്റ്റർ ചെയ്തു!", j_rider: "റൈഡറായി രജിസ്റ്റർ ചെയ്തു!",
+      j_where: "{place}, {district}", j_home: "{place}, {district} — വീട് നമ്പർ #{n}",
+      p_customer: "{area} ഏരിയ", p_shop: "{area} ഏരിയയിലെ കടകൾ", p_rider: "{area} ഏരിയയിലെ റൈഡർമാർ",
+      p_of_customer: "/ {t} വീടുകൾ", p_of_shop: "/ {t} കടകൾ", p_of_rider: "/ {t} റൈഡർമാർ",
+      p_rank: "കേരളത്തിൽ #{rank}", p_left: "{r} വീടുകൾ കൂടി ചേർന്നാൽ ഇവിടെ തുടങ്ങാം.", p_reached: "ലക്ഷ്യം എത്തി! തുടങ്ങുന്ന തീയതി ഞങ്ങൾ അറിയിക്കാം.",
+      m_time: "30 സെക്കൻഡ്", m_open: "ഉത്തരം നൽകൂ", m_done: "നന്ദി! നിങ്ങളുടെ ഉത്തരങ്ങൾ സേവ് ചെയ്തു.", m_edit: "മാറ്റം വരുത്തൂ",
+      g_join: "{area} വാട്സ്ആപ്പ് ഗ്രൂപ്പിൽ ചേരൂ", g_join_shop: "കടയുടമകളുടെ ഗ്രൂപ്പിൽ ചേരൂ", g_join_rider: "റൈഡർമാരുടെ ഗ്രൂപ്പിൽ ചേരൂ",
       brought: "നിങ്ങളുടെ ലിങ്കിലൂടെ {n} പേർ ചേർന്നു. നന്ദി!", brought1: "നിങ്ങളുടെ ലിങ്കിലൂടെ ഒരാൾ ചേർന്നു. നന്ദി!",
-      brought0: "നിങ്ങളുടെ ലിങ്കിലൂടെ ചേരുന്ന ഓരോരുത്തരും {area} ഏരിയയെ മുന്നിലെത്തിക്കും.",
+      brought0: "നിങ്ങളുടെ ലിങ്കിലൂടെ ചേരുന്ന ഓരോ അയൽക്കാരനും {area} ഏരിയയെ മുന്നിലെത്തിക്കും.",
       share_customer: "ഞാൻ FrescoKart-ന്റെ {area} ലിസ്റ്റിൽ ചേർന്നു: അടുത്തുള്ള കടകളിലെ മീൻ, ഇറച്ചി, പച്ചക്കറി വീട്ടിലെത്തിക്കും. കൂടുതൽ വീടുകൾ ചേർന്നാൽ നമ്മുടെ ഏരിയയിൽ വേഗം തുടങ്ങും. ഇവിടെ ചേരൂ: {link}",
       share_shop: "{area} ഏരിയയിലെ കടകൾക്ക് അടുത്തുള്ള വീടുകളിൽ നിന്ന് ഓർഡറുകൾ എത്തിക്കാൻ FrescoKart വരുന്നു. നിങ്ങളുടെ കട രജിസ്റ്റർ ചെയ്യൂ: {link}",
       share_rider: "{area} ഏരിയയിൽ FrescoKart ഡെലിവറി റൈഡർമാരെ തേടുന്നു. ചെറിയ ലോക്കൽ ട്രിപ്പുകൾ, സമയം നമുക്ക് തിരഞ്ഞെടുക്കാം. രജിസ്റ്റർ ചെയ്യൂ: {link}",
       share_generic: "FrescoKart കേരളത്തിലേക്ക് വരുന്നു: അടുത്തുള്ള കടകളിലെ മീൻ, ഇറച്ചി, പച്ചക്കറി വീട്ടിലെത്തിക്കും. നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ: {link}",
       group_customer: "{area} വാട്സ്ആപ്പ് ഗ്രൂപ്പിൽ ചേരൂ", group_shop: "കടയുടമകളുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പിൽ ചേരൂ",
       group_rider: "റൈഡർമാരുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പിൽ ചേരൂ", msg_us: "വാട്സ്ആപ്പിൽ ഹായ് പറയൂ",
-      save_no: "അപ്ഡേറ്റുകൾ കിട്ടാൻ ഞങ്ങളുടെ നമ്പർ സേവ് ചെയ്യൂ.", group_hint: "{area} വിവരങ്ങൾ, ദിവസം പരമാവധി ഒരു മെസേജ്.",
+      save_no: "അപ്ഡേറ്റുകൾ കിട്ടാൻ", group_hint: "{area} വിവരങ്ങൾ, ദിവസം പരമാവധി ഒരു മെസേജ്",
       hi_msg: "ഹായ് FrescoKart! ഞാൻ {area} ലിസ്റ്റിൽ ചേർന്നു.",
-      m_title: "ശരിയായി തുടങ്ങാൻ സഹായിക്കൂ", m_sub: "30 സെക്കൻഡ്. എല്ലാം നിർബന്ധമില്ല.",
+      m_title: "ശരിയായി തുടങ്ങാൻ സഹായിക്കൂ", m_sub: "ചില ചെറിയ ചോദ്യങ്ങൾ. ഏത് കടകൾ ആദ്യം കൊണ്ടുവരണമെന്ന് ഇവ തീരുമാനിക്കും.",
       q_buys: "സാധാരണ എന്തൊക്കെ വാങ്ങാറുണ്ട്?",
       b_fish: "മീൻ", b_chicken: "ചിക്കൻ", b_mutton: "മട്ടൻ", b_beef: "ബീഫ്", b_vegetables: "പച്ചക്കറി",
       b_fruits: "പഴങ്ങൾ", b_groceries: "പലചരക്ക്", b_eggs: "മുട്ട",
@@ -180,7 +194,7 @@
   var slugMatch = location.pathname.match(/^\/join\/([a-z0-9-]+)\/?$/);
   var langQ = qs.get("lang");
   var state = {
-    lang: (langQ === "ml" || langQ === "en") ? langQ : (lsGet("fkj-lang") || "en"),
+    lang: (langQ === "ml" || langQ === "en") ? langQ : (lsGet("fkj-lang") || (/^ml\b/i.test(navigator.language || "") ? "ml" : "en")),
     role: ROLES.indexOf(qs.get("role")) >= 0 ? qs.get("role") : "customer",
     loc: null,          // {district, pin, place, typed}
     preDistrict: "",    // a district link (/join/thrissur) picks the district and lets them choose the place
@@ -455,59 +469,59 @@
   }
 
   function showDone() {
-    var L = state.lead;
-    $("form").hidden = true;
-    $("done").hidden = false;
-    $("again_wrap").hidden = false;
-    var area = L.zone_name || "", role = L.role || "customer", link = myLink();
-    var meter = $("d_meter"), left = $("d_left");
-    meter.hidden = true; left.textContent = "";
+    var L = state.lead, role = L.role || "customer", link = myLink();
+    var area = L.zone_name || "", district = dName(L.district) || "";
+    document.body.classList.add("joined");
+    $("form").hidden = true; $("done").hidden = false; $("again_wrap").hidden = false;
+    $("share").href = "https://wa.me/?text=" + encodeURIComponent(L.code ? t("share_" + role, { area: area, link: link }) : t("share_generic", { link: link }));
+    $("share_text").textContent = t("share_btn_" + (L.code ? role : "customer"));
+    $("mylink").textContent = link.replace(/^https?:\/\//, "");
+    var prog = $("d_prog"), g = $("group");
     if (L.already && !L.code) {
       $("d_title").textContent = t("already_t");
       $("d_sub").textContent = t("already_s");
-      $("share").href = "https://wa.me/?text=" + encodeURIComponent(t("share_generic", { link: link }));
-      $("share_text").textContent = t("share_btn_customer");
-      $("mylink").textContent = link.replace(/^https?:\/\//, "");
-      $("brought").textContent = "";
-      $("group").hidden = true; $("group_hint").textContent = "";
-      $("more").hidden = true;
+      prog.hidden = true; g.hidden = true; $("brought").textContent = ""; $("more").hidden = true;
       return;
     }
-    if (role === "customer") {
-      if (!L.pin) {
-        $("d_title").textContent = t("d_other", { area: area });
-        $("d_sub").textContent = t(L.count === 1 ? "d_other_cnt1" : "d_other_cnt", { count: L.count, area: area });
-      } else {
-        $("d_title").textContent = t("d_cust", { n: L.pos, area: area });
-        $("d_sub").textContent = t(L.count === 1 ? "d_cust_sub1" : "d_cust_sub", { count: L.count, area: area }) +
-          (L.rank ? " " + t("d_rank", { area: area, rank: L.rank }) : "");
-      }
-    } else {
-      $("d_title").textContent = t(role === "shop" ? "d_shop" : "d_rider", { area: area });
-      $("d_sub").textContent = t(role === "shop" ? "d_shop_sub" : "d_rider_sub");
-    }
+    var place = L.place || area;
+    $("d_title").textContent = t(role === "shop" ? "j_shop" : role === "rider" ? "j_rider" : "j_title");
+    $("d_sub").textContent = role === "customer" && L.pin ? t("j_home", { n: L.pos, place: place, district: district })
+      : role === "customer" ? t("d_other", { area: place }) : t("j_where", { place: place, district: district });
+    prog.hidden = !L.target;
     if (L.target) {
-      meter.hidden = false;
-      meter.querySelector("i").style.width = Math.min(100, Math.round(L.count / L.target * 100)) + "%";
-      meter.querySelector(".cnt").textContent = L.count + " / " + L.target + " " + t("unit_" + role);
-      if (role === "customer") left.textContent = L.count >= L.target ? t("reached", { area: area }) : t("left", { r: L.target - L.count, area: area });
+      $("d_lbl").textContent = t("p_" + role, { area: area });
+      var rk = $("d_rank");
+      rk.hidden = !(role === "customer" && L.rank);
+      if (!rk.hidden) rk.textContent = t("p_rank", { rank: L.rank });
+      $("d_n").textContent = L.count;
+      $("d_of").textContent = t("p_of_" + role, { t: L.target });
+      $("d_bar").style.width = Math.max(3, Math.min(100, Math.round(L.count / L.target * 100))) + "%";
+      $("d_left").textContent = role !== "customer" ? t(role === "shop" ? "d_shop_sub" : "d_rider_sub")
+        : L.count >= L.target ? t("p_reached") : t("p_left", { r: L.target - L.count });
     }
-    $("share").href = "https://wa.me/?text=" + encodeURIComponent(t("share_" + role, { area: area, link: link }));
-    $("share_text").textContent = t("share_btn_" + role);
-    $("mylink").textContent = link.replace(/^https?:\/\//, "");
-    $("brought").textContent = L.referrals > 1 ? t("brought", { n: L.referrals }) : L.referrals === 1 ? t("brought1") : t("brought0", { area: area });
-    var g = $("group");
+    $("brought").textContent = L.referrals > 1 ? t("brought", { n: L.referrals }) : L.referrals === 1 ? t("brought1") : t("brought0", { area: area || place });
     g.hidden = false;
     if (L.group) {
       g.href = L.group;
-      g.textContent = t("group_" + role, { area: area });
-      $("group_hint").textContent = role === "customer" ? t("group_hint", { area: area }) : "";
+      $("group_t").textContent = t(role === "shop" ? "g_join_shop" : role === "rider" ? "g_join_rider" : "g_join", { area: area });
+      $("group_hint").textContent = t("group_hint", { area: area });
     } else {
-      g.href = "https://wa.me/" + (L.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area }));
-      g.textContent = t("msg_us");
+      g.href = "https://wa.me/" + (L.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || place }));
+      $("group_t").textContent = t("msg_us");
       $("group_hint").textContent = t("save_no");
     }
     $("more").hidden = false;
+    renderMoreState();
+  }
+
+  // the optional questions stay folded until the visitor asks for them
+  function renderMoreState() {
+    var L = state.lead, x = (L && L.extra) || {}, saved = !!(Object.keys(x).length || (L && L.first_week));
+    var open = !$("more_form").hidden;
+    $("more").classList.toggle("saved", saved && !open);
+    $("m_sub").textContent = saved && !open ? t("m_done") : t("m_sub");
+    $("more_open").hidden = open;
+    $("more_open").textContent = saved ? t("m_edit") : t("m_open");
   }
 
   function copyLink() {
@@ -594,6 +608,7 @@
       msg.hidden = false;
       if (j.ok) {
         msg.textContent = t("saved"); msg.style.color = "";
+        $("more_form").hidden = true; setTimeout(function () { msg.hidden = true; renderMoreState(); }, 1800);
         L.extra = Object.assign({}, L.extra, body); delete L.extra.id; delete L.extra.t;
         if (body.first_week) L.first_week = body.first_week;
         if (body.flat != null) L.flat = body.flat;
@@ -639,8 +654,12 @@
   $("form").addEventListener("submit", submit);
   $("copy").addEventListener("click", copyLink);
   $("more_save").addEventListener("click", saveMore);
+  $("more_open").addEventListener("click", function () {
+    $("more_form").hidden = false; renderMore(); renderMoreState();
+    $("more").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("again").addEventListener("click", function () {
-    lsSet("fkj-lead", null); state.lead = null;
+    lsSet("fkj-lead", null); state.lead = null; document.body.classList.remove("joined"); $("more_form").hidden = true;
     $("form").hidden = false; $("done").hidden = true; $("more").hidden = true; $("again_wrap").hidden = true;
     $("phone").value = ""; $("name").value = ""; $("consent").checked = false;
     loadBoard();
@@ -697,6 +716,7 @@
       state.lead = j;
       Promise.all([boardReady, placesLoaded]).then(function () {
         showDone(); renderMore();
+        if (qs.get("prebook")) { $("more_form").hidden = false; renderMore(); renderMoreState(); }
         if (qs.get("prebook") && $("q_week")) { $("q_week").scrollIntoView({ behavior: "smooth", block: "center" }); $("q_week").classList.add("pulse"); }
       });
     }).catch(function () {});

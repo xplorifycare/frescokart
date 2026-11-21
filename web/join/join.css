@@ -142,25 +142,53 @@ body.is-ml .cta{font-family:var(--ml);font-weight:700}
 .meter.wide .cnt{text-align:right}
 .rankline{margin:6px 0 0;font-weight:700;color:var(--green-d);font-size:13.5px}
 
-/* after joining */
-.done{text-align:center;padding-top:26px}
-.tick{width:58px;height:58px;margin:0 auto 12px;border-radius:50%;background:var(--green);display:grid;place-items:center;box-shadow:0 0 0 8px var(--green-t)}
-.tick svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.done h2{font:800 26px/1.12 var(--display);letter-spacing:-.03em;margin:0 0 6px;text-wrap:balance}
-body.is-ml .done h2{font:800 22px/1.35 var(--ml);letter-spacing:0}
-.sub{color:var(--muted);margin:0 0 14px}
-.meter.big{align-items:stretch;margin:6px 0 8px}
-.meter.big .bar{width:100%;height:12px}
-.meter.big .cnt{text-align:right;font-size:13px}
-.left{font-weight:700;color:var(--green-d);margin:4px 0 16px}
-.actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 16px;border-radius:14px;font-weight:800;text-decoration:none;border:0;text-align:center}
+/* after joining: one headline, one progress panel, one main button */
+body.joined .hero{height:210px}
+body.joined .lede{display:none}
+body.joined .hero-txt{padding-bottom:52px}
+body.joined h1{font-size:24px}
+body.is-ml.joined h1{font-size:20px}
+.done{padding:24px 18px 18px}
+.done-head{text-align:center;margin-bottom:18px}
+.tick{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:var(--green);display:grid;place-items:center;box-shadow:0 0 0 7px var(--green-t)}
+.tick svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.done h2{font:800 25px/1.12 var(--display);letter-spacing:-.03em;margin:0 0 6px;text-wrap:balance}
+body.is-ml .done h2{font:800 21px/1.35 var(--ml);letter-spacing:0}
+.sub{color:var(--muted);margin:0;font-size:14.5px;text-wrap:balance}
+.prog{background:var(--green-t);border-radius:16px;padding:14px 16px 13px;margin:0 0 16px}
+.prog-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.prog-lbl{font:600 11.5px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green-d);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-ml .prog-lbl{font:700 13px/1.3 var(--ml);letter-spacing:0;text-transform:none}
+.rank-chip{flex:none;font:700 12px/1 var(--body);color:#fff;background:var(--orange);padding:6px 9px;border-radius:999px}
+body.is-ml .rank-chip{font-family:var(--ml)}
+.prog-num{display:flex;align-items:baseline;gap:6px;margin-bottom:8px}
+.prog-num b{font:800 34px/1 var(--display);letter-spacing:-.03em;color:var(--green-d)}
+.prog-num span{color:var(--muted);font-weight:600;font-size:14px}
+.prog .bar{width:100%;height:8px;background:#fff}
+.prog-left{margin:9px 0 0;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:0 16px;border-radius:14px;font-weight:800;text-decoration:none;border:0;text-align:center}
+body.is-ml .btn{font-family:var(--ml);font-weight:700}
 .btn svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
-.btn.share{background:var(--green);color:#fff}
-.btn.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line)}
-.btn.group{margin-top:16px;background:#fff;color:var(--green);border:2px solid var(--green)}
-.mylink{margin:10px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
-.brought{margin:10px 0 0;font-size:14px;color:var(--ink2)}
+.btn.share{width:100%;background:var(--green);color:#fff;font-size:16px}
+.btn.outline{width:100%;background:#fff;color:var(--green);border:1.5px solid var(--green);min-height:50px;margin-top:14px}
+.linkrow{display:flex;align-items:center;gap:8px;margin-top:10px;padding:6px 6px 6px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface)}
+.linkrow svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.linkrow .mono{flex:1;min-width:0;font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copybtn{flex:none;border:0;background:#fff;border-radius:9px;padding:8px 12px;font-weight:700;font-size:13.5px;color:var(--green);box-shadow:0 1px 2px rgba(14,31,23,.1)}
+.brought{margin:10px 2px 0;font-size:13px;color:var(--muted);text-align:center}
+.rowlink{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:16px;padding:14px 4px 2px;border-top:1px solid var(--line);
+  text-decoration:none;color:var(--ink)}
+.rowlink .ic{width:38px;height:38px;border-radius:50%;background:var(--green-t);display:grid;place-items:center}
+.rowlink .ic svg{width:20px;height:20px;fill:none;stroke:var(--green);stroke-width:1.9;stroke-linejoin:round}
+.rl-txt{display:flex;flex-direction:column;min-width:0}
+.rl-txt b{font-size:15px;line-height:1.3}
+.rl-txt small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.chev{font-size:24px;line-height:1;color:var(--muted);padding-right:4px}
+.more-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.more-head h3{flex:1;min-width:0}
+.more-head .quick{margin-top:3px}
+.more .hint{margin:6px 0 0}
+.more.saved .hint{color:var(--green);font-weight:700}
 
 #more h3,.race h3,.how h3{font:800 20px/1.2 var(--display);letter-spacing:-.02em;margin:0 0 4px}
 body.is-ml #more h3,body.is-ml .race h3,body.is-ml .how h3{font:800 18px/1.4 var(--ml);letter-spacing:0}
