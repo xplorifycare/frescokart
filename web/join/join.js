@@ -79,6 +79,13 @@
       again: "Sign up another number",
       race_t: "Which place gets FrescoKart first?", race_s: "Top places in Kerala right now",
       race_empty: "No place on the board yet. Yours could be the first.", all_d: "All districts",
+      race_t_d: "Which part of {d} gets FrescoKart first?", race_s_d: "Top places in {d} right now",
+      race_empty_d: "No place in {d} on the board yet. Yours could be the first.",
+      fb_title: "You're on the {d} list!",
+      fb_sub: "Thanks for signing up. We'll message you on WhatsApp before FrescoKart starts in your area.",
+      fb_mine: "Get your own invite link", fb_mine_s: "See how many neighbours join through you",
+      fb_form_t: "Your own invite link", fb_cta: "Get my invite link",
+      g_follow: "Follow {area} updates on WhatsApp",
       how_t: "How it works", how1: "Join the list for your place.", how1s: "Takes 20 seconds on your phone.",
       how2: "Tell us the shops you trust.", how2s: "We bring your fish stall, butcher and vegetable shop on.",
       how3: "Your place reaches its goal, we start.", how3s: "You hear first on WhatsApp. Fresh to your door.",
@@ -159,6 +166,13 @@
       again: "മറ്റൊരു നമ്പർ ചേർക്കൂ",
       race_t: "FrescoKart ആദ്യം എവിടെ?", race_s: "ഇപ്പോൾ കേരളത്തിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
       race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", all_d: "എല്ലാ ജില്ലകളും",
+      race_t_d: "{d} ജില്ലയിൽ FrescoKart ആദ്യം എവിടെ?", race_s_d: "ഇപ്പോൾ {d} ജില്ലയിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
+      race_empty_d: "{d} ജില്ലയിൽ നിന്ന് ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.",
+      fb_title: "നിങ്ങൾ {d} ലിസ്റ്റിലുണ്ട്!",
+      fb_sub: "ചേർന്നതിന് നന്ദി. നിങ്ങളുടെ ഏരിയയിൽ FrescoKart തുടങ്ങും മുൻപ് വാട്സ്ആപ്പിൽ അറിയിക്കാം.",
+      fb_mine: "സ്വന്തം ഇൻവൈറ്റ് ലിങ്ക് നേടൂ", fb_mine_s: "നിങ്ങളുടെ ലിങ്കിലൂടെ എത്ര അയൽക്കാർ ചേർന്നെന്ന് കാണാം",
+      fb_form_t: "നിങ്ങളുടെ ഇൻവൈറ്റ് ലിങ്ക്", fb_cta: "എന്റെ ഇൻവൈറ്റ് ലിങ്ക് നേടൂ",
+      g_follow: "{area} അപ്ഡേറ്റുകൾ വാട്സ്ആപ്പിൽ ഫോളോ ചെയ്യൂ",
       how_t: "എങ്ങനെ?", how1: "നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ.", how1s: "ഫോണിൽ 20 സെക്കൻഡ് മതി.",
       how2: "നിങ്ങൾക്ക് വിശ്വാസമുള്ള കടകൾ പറയൂ.", how2s: "നിങ്ങളുടെ മീൻകട, ഇറച്ചിക്കട, പച്ചക്കറിക്കട — അവരെ ഞങ്ങൾ കൊണ്ടുവരാം.",
       how3: "ലക്ഷ്യം എത്തിയാൽ ഞങ്ങൾ തുടങ്ങും.", how3s: "ആദ്യം വാട്സ്ആപ്പിൽ അറിയിക്കും. ഫ്രഷ് ആയി വീട്ടുപടിക്കൽ.",
@@ -200,7 +214,11 @@
     preDistrict: "",    // a district link (/join/thrissur) picks the district and lets them choose the place
     pillName: "",
     board: null, zmap: {},
-    lead: null, sending: false
+    lead: null, sending: false,
+    // came from a Meta Instant Form's thank-you button: already on the list there, so no second form up front
+    fb: /^meta-form/.test(attr.src) && !qs.get("id") && !((lsGet("fkj-lead") || {}).id),
+    fbDistrict: "", fbPin: "",
+    raceD: ""           // a district: the race then shows only that district's places
   };
 
   function t(key, vars) {
@@ -263,12 +281,46 @@
     img.style.objectPosition = hero[1];
     $("lede").textContent = t("lede_" + state.role);
     $("pill").textContent = state.pillName ? t("coming_to", { name: state.pillName }) : t("coming_kerala");
-    $("submit").textContent = state.sending ? t("sending") : t("cta_" + state.role);
+    $("submit").textContent = state.sending ? t("sending") : ctaText();
+    $("form").querySelector("h2").textContent = state.fb ? t("fb_form_t") : t("form_t");
+    renderFb();
     document.title = state.lang === "ml" ? "FrescoKart: നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ" : "FrescoKart: join the list for your place";
     fillDistricts();
     renderLoc();
     renderRace();
     if (state.lead) { showDone(); renderMore(); }
+  }
+
+  function ctaText() { return state.fb && state.role === "customer" ? t("fb_cta") : t("cta_" + state.role); }
+
+  function groupLabel(link, role, area) {
+    if (/whatsapp\.com\/channel\//.test(link)) return t("g_follow", { area: area });
+    return t(role === "shop" ? "g_join_shop" : role === "rider" ? "g_join_rider" : "g_join", { area: area });
+  }
+
+  // ---------- arrived from a Meta form's thank-you screen ----------
+  function renderFb() {
+    if (!state.fb) return;
+    var d = state.fbDistrict, area = d ? dName(d) : "", b = state.board || {}, g = $("fb_group");
+    $("fb_title").textContent = area ? t("fb_title", { d: area }) : t("j_title");
+    $("fb_sub").textContent = t("fb_sub");
+    if (b.group) {
+      g.href = b.group;
+      $("fb_group_t").textContent = groupLabel(b.group, "customer", area);
+      $("fb_group_hint").textContent = area ? t("group_hint", { area: area }) : "";
+    } else {
+      g.href = "https://wa.me/" + (b.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || "Kerala" }));
+      $("fb_group_t").textContent = t("msg_us");
+      $("fb_group_hint").textContent = t("save_no");
+    }
+    var link = location.origin + "/join/" + (d || "") + "?src=share-meta-form" + (state.lang === "ml" ? "&lang=ml" : "");
+    $("fb_share").href = "https://wa.me/?text=" + encodeURIComponent(area ? t("share_customer", { area: area, link: link }) : t("share_generic", { link: link }));
+  }
+
+  function showFb() {
+    if (!state.fb || state.lead) return;
+    $("fb").hidden = false;
+    renderFb();
   }
 
   function syncOn() {
@@ -382,9 +434,12 @@
 
   // ---------- the Kerala race ----------
   function renderRace() {
-    var b = state.board, list = $("raceList");
+    var b = state.board, list = $("raceList"), rd = state.raceD, rdn = rd ? dName(rd) : "";
+    $("race_t").textContent = rdn ? t("race_t_d", { d: rdn }) : t("race_t");
+    $("race_s").textContent = rdn ? t("race_s_d", { d: rdn }) : t("race_s");
+    $("race_empty").textContent = rdn ? t("race_empty_d", { d: rdn }) : t("race_empty");
     if (!b) return;
-    var top = b.zones.filter(function (z) { return z[3] > 0; }).slice(0, 10);  // the race is about homes
+    var top = b.zones.filter(function (z) { return z[3] > 0 && (!rd || z[2] === rd); }).slice(0, 10);  // the race is about homes
     list.hidden = !top.length; $("raceEmpty").hidden = !!top.length;
     list.innerHTML = top.map(function (z, i) {
       var target = (b.targets && b.targets[z[0]]) || b.default_target, pct = Math.min(100, Math.round(z[3] / target * 100));
@@ -401,12 +456,15 @@
   }
 
   function loadBoard() {
-    return api("board").then(function (j) {
+    var p = [];  // with a place, the board also says which WhatsApp group belongs to it
+    if (state.fbDistrict) p.push("district=" + state.fbDistrict);
+    if (state.fbPin) p.push("pin=" + state.fbPin);
+    return api("board" + (p.length ? "?" + p.join("&") : "")).then(function (j) {
       if (!j.ok) return;
       state.board = j; state.zmap = {};
       j.zones.forEach(function (z) { state.zmap[z[0]] = z; });
       if (j.support_wa) $("f_wa").href = "https://wa.me/" + j.support_wa;
-      renderLoc(); renderRace();
+      renderLoc(); renderRace(); renderFb();
     }).catch(function () {});
   }
 
@@ -456,7 +514,7 @@
       else if (j.error === "consent") showErr("e_consent", "e_consent");
       else showErr("e_form", "e_net");
     }).catch(function () { showErr("e_form", "e_net"); })
-      .then(function () { state.sending = false; $("submit").disabled = false; $("submit").textContent = t("cta_" + state.role); });
+      .then(function () { state.sending = false; $("submit").disabled = false; $("submit").textContent = ctaText(); });
   }
 
   // ---------- after joining ----------
@@ -472,7 +530,8 @@
     var L = state.lead, role = L.role || "customer", link = myLink();
     var area = L.zone_name || "", district = dName(L.district) || "";
     document.body.classList.add("joined");
-    $("form").hidden = true; $("done").hidden = false; $("again_wrap").hidden = false;
+    state.fb = false;  // from here on they have their own sign-up on this site
+    $("fb").hidden = true; $("form").hidden = true; $("done").hidden = false; $("again_wrap").hidden = false;
     $("share").href = "https://wa.me/?text=" + encodeURIComponent(L.code ? t("share_" + role, { area: area, link: link }) : t("share_generic", { link: link }));
     $("share_text").textContent = t("share_btn_" + (L.code ? role : "customer"));
     $("mylink").textContent = link.replace(/^https?:\/\//, "");
@@ -503,7 +562,7 @@
     g.hidden = false;
     if (L.group) {
       g.href = L.group;
-      $("group_t").textContent = t(role === "shop" ? "g_join_shop" : role === "rider" ? "g_join_rider" : "g_join", { area: area });
+      $("group_t").textContent = groupLabel(L.group, role, area);
       $("group_hint").textContent = t("group_hint", { area: area });
     } else {
       g.href = "https://wa.me/" + (L.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || place }));
@@ -653,6 +712,10 @@
   $("locChange").addEventListener("click", resetLoc);
   $("form").addEventListener("submit", submit);
   $("copy").addEventListener("click", copyLink);
+  $("fb_mine").addEventListener("click", function () {
+    this.hidden = true; $("form").hidden = false;
+    $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("more_save").addEventListener("click", saveMore);
   $("more_open").addEventListener("click", function () {
     $("more_form").hidden = false; renderMore(); renderMoreState();
@@ -669,6 +732,7 @@
   // ---------- start ----------
   qsa('input[name="role"]').forEach(function (i) { i.checked = i.value === state.role; });
   syncOn();
+  if (state.fb) { document.body.classList.add("joined"); $("form").hidden = true; }  // the welcome card shows once the place and its group are known
   applyText();
 
   var visitKey = "fkj-v-" + (attr.src || attr.ref || "direct");
@@ -687,8 +751,14 @@
     var z = pin && IDX.zoneByPin[pin];
     if (z) { state.loc = { district: z.d, pin: z.pin, place: qs.get("place") || z.name }; state.pillName = z.name; }
     else if (IDX.dById[district]) { state.preDistrict = district; state.pillName = dName(district); showDistrictPicker(false); }
+    if (state.fb) {
+      state.fbDistrict = z ? z.d : (IDX.dById[district] ? district : "");
+      state.fbPin = z ? z.pin : "";
+      state.raceD = state.fbDistrict;
+    }
     applyText();
-  }).catch(function () {});
+    if (state.fb) return loadBoard().then(showFb);
+  }).catch(function () { showFb(); });
 
   if (attr.ref) {
     api("ref?c=" + encodeURIComponent(attr.ref)).then(function (j) {

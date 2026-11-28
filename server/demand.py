@@ -386,7 +386,7 @@ def summary_text(c, s):
 
 # ---------- public routes ----------
 
-def board(core):
+def board(core, q=None):
     with closing(core.db()) as c:
         s = settings(c)
         zones = {}
@@ -400,9 +400,18 @@ def board(core):
     # [pin, name, district, customers, shops, riders] for every area with at least one sign-up
     out = [[pin, ZONES[pin]["name"], ZONES[pin]["district"], c_, sh, ri] for pin, c_, sh, ri in zones.values() if pin in ZONES]
     out.sort(key=lambda z: (-z[3], -(z[4] + z[5])))
-    return 200, {"ok": True, "zones": out, "districts": districts, "total": total, "default_target": int(s["default_target"]),
-                 "targets": s.get("targets") or {}, "shop_target": int(s["shop_target"]), "rider_target": int(s["rider_target"]),
-                 "support_wa": s["support_wa"]}
+    reply = {"ok": True, "zones": out, "districts": districts, "total": total, "default_target": int(s["default_target"]),
+             "targets": s.get("targets") or {}, "shop_target": int(s["shop_target"]), "rider_target": int(s["rider_target"]),
+             "support_wa": s["support_wa"]}
+    # ?district=kollam or ?pin=691001: the customer group for that place, for people who signed up on a Meta form
+    # and land here from its thank-you screen without a sign-up of their own on this site
+    pin = ((q or {}).get("pin") or [""])[0]
+    pin = pin if pin in ZONES else ""
+    district = ((q or {}).get("district") or [""])[0]
+    district = district if district in DISTRICTS else (ZONES[pin]["district"] if pin else "")
+    if district:
+        reply["group"] = _group(s, "customer", {"pin": pin, "district": district})
+    return 200, reply
 
 
 def _lead_reply(core, c, s, lead, already=False):
@@ -568,7 +577,7 @@ def handle(h, core, method, sub):
     q = core.parse_qs(core.urlparse(h.path).query)
     if method in ("GET", "HEAD") and sub in GETS:
         if sub == "board":
-            return h.send_json(*board(core))
+            return h.send_json(*board(core, q))
         if sub == "me":
             return h.send_json(*me(core, q))
         if sub == "ref":
