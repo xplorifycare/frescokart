@@ -127,6 +127,74 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
   <div id="i_preview"></div>
 </div></details>
 
+<details class="tool" id="t_sheet"><summary>Live from your Google Sheet (Meta lead form leads reach this page within a minute)</summary><div class="tbody">
+  <div id="sh_state"></div>
+  <ol class="steps">
+    <li>Press <b>Make a key</b>. The script below fills in with it.</li>
+    <li>Open the Google Sheet your lead form writes to (e.g. <b>FrescoKart Kollam leads</b>) → <b>Extensions → Apps Script</b>.</li>
+    <li>Delete what is in the editor, paste the script (<b>Copy script</b>) and press <b>Save</b> (the disk icon).</li>
+    <li>In the bar above the code choose <b>setup</b>, then press <b>Run</b>. The first time Google asks for permission: pick your account → <b>Advanced</b> →
+      <b>Go to … (unsafe)</b> → <b>Allow</b>. It says "unsafe" only because it is your own script, not one Google has reviewed.</li>
+    <li>Done. New leads show up here within about a minute, with a Telegram alert. Changing <code>lead_status</code> in the sheet moves people here too:
+      CONTACTED → Welcomed, QUALIFIED → In group, CONVERTED → Pre-booked, LOST → Not interested, JUNK → Spam.</li>
+  </ol>
+  <p class="muted small">Forms with "rider" or "delivery" in their name add riders, "shop owner" adds shop owners, any other form adds customers.
+  The sheet only moves people forward, and a status you set on this page stays until the sheet's lead_status changes again. Changes made here do not go back to the sheet.</p>
+  <div class="row"><button class="pri" id="sh_key">Make a key</button><button id="sh_copy" hidden>Copy script</button><span class="msg" id="sh_msg"></span></div>
+  <textarea id="sh_code" readonly spellcheck="false" hidden style="width:100%;height:280px;font:12px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:#FAFCFA"></textarea>
+<textarea id="sh_tpl" hidden>// FrescoKart: sends new Meta leads, and lead_status changes, from this sheet to your FrescoKart admin page.
+// Run "setup" once (choose it in the bar above and press Run). After that it checks the sheet every minute by itself.
+// If you make a new key on the admin page, paste the new script here and run setup again.
+const FK_URL = "{{URL}}";
+const FK_KEY = "{{KEY}}";
+const FK_FIELDS = /^(id|created_time|ad_name|campaign_name|form_name|platform|full_name|phone_number|post_code|district|place|city|lead_status)$/;
+
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteAllProperties();
+  ScriptApp.newTrigger("syncLeads").timeBased().everyMinutes(1).create();
+  syncLeads();
+}
+
+function syncLeads() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    const values = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].getDataRange().getValues();
+    const head = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    const props = PropertiesService.getScriptProperties();
+    const done = props.getProperties();
+    const pending = [];
+    values.slice(1).forEach(function (r) {
+      const row = {};
+      head.forEach(function (h, i) {
+        if (FK_FIELDS.test(h)) row[h] = r[i] instanceof Date ? r[i].toISOString() : String(r[i]).trim();
+      });
+      const id = row.id || row.phone_number;
+      const mark = row.lead_status || "-";
+      if (id &amp;&amp; done["r:" + id] !== mark) pending.push({ id: id, mark: mark, row: row });
+    });
+    while (pending.length) {
+      const batch = pending.splice(0, 40);
+      const res = UrlFetchApp.fetch(FK_URL, {
+        method: "post", contentType: "application/json", headers: { "X-FK": "1" }, muteHttpExceptions: true,
+        payload: JSON.stringify({ key: FK_KEY, rows: batch.map(function (p) { return p.row; }) })
+      });
+      if (res.getResponseCode() !== 200) {
+        console.log("FrescoKart answered " + res.getResponseCode() + ": " + res.getContentText());
+        return;
+      }
+      const marks = {};
+      batch.forEach(function (p) { marks["r:" + p.id] = p.mark; });
+      props.setProperties(marks);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+</textarea>
+</div></details>
+
 <details class="tool"><summary>Targets and WhatsApp group links</summary><div class="tbody">
   <p class="muted">Every PIN area starts with the usual target. Give your focus places their own target below. For group links: in WhatsApp open the group → <b>Invite via link</b> → copy.
   A customer sees their PIN area's group if there is one, otherwise their district's, otherwise the "everyone" group. Without any link they see "Say hi to us on WhatsApp".</p>
@@ -156,7 +224,7 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
   <div class="row"><button class="pri" id="tg_find">Find my chat</button><button id="tg_test">Send a test</button><button id="tg_sum">Send today's summary now</button><span class="msg" id="tg_msg"></span></div>
   <p class="muted small">The evening summary is sent by Vercel Cron once a day, around 9 PM IST. On the free Vercel plan it can arrive any time within that hour.</p>
 </div></details>
-<p class="muted">Times are IST. Phone numbers are private: only people with the admin password see this page. Delete someone's details when they ask (🗑 in their row).
+<p class="muted">Times are IST. Phone numbers are private: only people with the admin password see this page. Delete someone's details when they ask (🗑 in their row; if they came from a lead form, delete their row in the Google Sheet and in Meta too).
 Places come from the Department of Posts PIN directory, so some names use postal spellings (Edapally, Calicut).</p>
 </main>
 <script>
@@ -230,6 +298,19 @@ function render(){
   var tg=d.telegram;
   $("tg_state").innerHTML="<p>"+(tg.token?"✓ Bot token found.":"✗ No bot token yet (steps 1–2).")+" "+(tg.chat?"✓ Chat connected: sign-ups reach your phone.":"✗ Chat not connected yet (steps 3–4).")+
     (tg.summary_sent_today?" Today's summary has been sent.":"")+"</p>";
+  renderSheet();
+}
+
+// the lead sheet's script: shown with this site's address and the key filled in
+function renderSheet(){
+  var sh=S.d.sheet||{},last=sh.last||{};
+  $("sh_key").textContent=sh.key?"Make a new key":"Make a key";
+  $("sh_code").hidden=$("sh_copy").hidden=!sh.key;
+  if(!sh.key){$("sh_state").innerHTML="<p>✗ Not connected yet.</p>";return}
+  $("sh_state").innerHTML="<p>"+(sh.last_at?"✓ Connected. Last news from the sheet "+esc(ago(sh.last_at))+" ("+(last.added||0)+" added, "+(last.updated||0)+" status changes). "+
+    sh.total_added+" people added from the sheet so far.":"Key made. Waiting for the sheet: paste the script and run setup (steps 2–4).")+"</p>"+
+    (/^http:\/\/(localhost|127\.)/.test(location.origin)?'<p class="muted small">This is your computer\'s address. Make the key and copy the script on the live site.</p>':"");
+  if(S.shKey!==sh.key){S.shKey=sh.key;$("sh_code").value=$("sh_tpl").value.replace("{{URL}}",location.origin+"/api/d/sheet").replace("{{KEY}}",sh.key)}
 }
 
 function answers(l){
@@ -271,7 +352,7 @@ function renderLeads(){
       '<td><span class="tag '+l.role+'">'+l.role+"</span> <b>"+esc(l.name||"No name")+"</b><div>"+esc(l.phone)+(l.lang==="ml"?' <span class="muted">· മലയാളം</span>':"")+'</div><a class="wa" target="_blank" rel="noopener" href="'+esc(wa)+'" data-wa="'+l.id+'">WhatsApp welcome</a>'+
       (l.role==="customer"?' <a class="wa" target="_blank" rel="noopener" title="Personal link that opens their page on the week-1 question" href="'+esc("https://wa.me/"+l.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(weekAsk(l)))+'">Week-1 ask</a>':"")+"</td>"+
       "<td>"+where+'</td><td class="answers">'+answers(l)+"</td>"+
-      "<td><code>"+esc(l.src)+"</code>"+(l.ref_name?'<div class="muted">invited by '+esc(l.ref_name)+"</div>":"")+(l.referrals?'<div class="muted">brought '+l.referrals+"</div>":"")+(l.origin!=="page"?'<div class="muted">'+esc(l.origin)+"</div>":"")+"</td>"+
+      "<td><code>"+esc(l.src)+"</code>"+(l.ref_name?'<div class="muted">invited by '+esc(l.ref_name)+"</div>":"")+(l.referrals?'<div class="muted">brought '+l.referrals+"</div>":"")+(l.origin!=="page"?'<div class="muted">'+esc(l.origin)+"</div>":"")+(l.extra&&l.extra.meta_status?'<div class="muted">sheet: '+esc(l.extra.meta_status)+"</div>":"")+"</td>"+
       '<td><select data-status="'+l.id+'">'+opts+'</select></td><td><input class="note" data-note="'+l.id+'" value="'+esc(l.note)+'" placeholder="note"></td>'+
       '<td><button class="warn" data-del="'+l.id+'" title="Delete this person">🗑</button></td></tr>'}),"No sign-ups match.");
 }
@@ -394,6 +475,17 @@ function runImport(){
       .catch(function(){msg("i_msg","Lost the connection. Run the import again: people already added are skipped.",false)});
   })();
 }
+// the lead sheet
+$("sh_key").addEventListener("click",function(){
+  if(S.d&&S.d.sheet&&S.d.sheet.key&&!confirm("Make a new key? The script already in your sheet stops working until you paste the new one and run setup again."))return;
+  api({action:"sheet_key"}).then(function(j){if(!j.ok)return msg("sh_msg",j.message||j.error,false);msg("sh_msg","Key made. Now copy the script into your sheet.",true);load()});
+});
+$("sh_copy").addEventListener("click",function(){
+  var t=$("sh_code");t.select();
+  function done(){msg("sh_msg","Copied. Paste it in Apps Script.",true)}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,function(){document.execCommand("copy");done()});
+  else{document.execCommand("copy");done()}
+});
 // Telegram
 $("tg_find").addEventListener("click",function(){api({action:"tg_find"}).then(function(j){if(!j.ok)return msg("tg_msg",j.message||j.error,false);msg("tg_msg","Connected to "+j.chat+". Check Telegram for a message.",true);load()})});
 $("tg_test").addEventListener("click",function(){api({action:"tg_test"}).then(function(j){msg("tg_msg",j.ok?"Sent. Check Telegram.":(j.message||j.error),j.ok)})});

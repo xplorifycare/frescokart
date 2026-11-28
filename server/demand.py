@@ -12,9 +12,12 @@ JSON routes, all under /api/d/ (on Vercel they reach api/demand.py through a rew
   GET  me?id=&t=        the visitor's own place in the queue and how many people joined with their link
   GET  ref?c=           where the person who shared a link lives, so the page can preselect it
   POST visit            {src}   one count per visitor per day per source, to compare posters and ads
+  POST sheet            {key, rows}   new rows and lead_status changes from the Google Sheet Meta's lead form writes to,
+                        sent every minute by an Apps Script in that sheet (its text and key are on the admin page)
   GET  cron/daily       the evening summary to Telegram (Vercel Cron calls it once a day)
 The admin page /admin/leads (same password as /admin) shows everything live, sets targets and WhatsApp group links,
-adds leads by hand, imports Meta lead-form CSVs, builds tracked links with QR codes and connects the Telegram alerts.
+adds leads by hand, imports Meta lead-form CSVs, connects the lead sheet, builds tracked links with QR codes and connects
+the Telegram alerts.
 
 Settings (environment variables, all optional):
   FK_TG_TOKEN   the Telegram bot token from @BotFather. With it, every sign-up and the daily summary reach your phone.
@@ -57,6 +60,7 @@ CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L, so a code rea
 LIMIT_JOIN = int(os.environ.get("FK_D_LIMIT_JOIN", "12"))  # sign-ups per visitor per hour
 LIMIT_MORE = int(os.environ.get("FK_D_LIMIT_MORE", "40"))
 LIMIT_VISIT = int(os.environ.get("FK_D_LIMIT_VISIT", "120"))
+LIMIT_SHEET = int(os.environ.get("FK_D_LIMIT_SHEET", "600"))  # batches from the lead sheet's script per hour
 TG_TOKEN = os.environ.get("FK_TG_TOKEN", "").strip()
 TG_CHAT_ENV = os.environ.get("FK_TG_CHAT", "").strip()
 CRON_SECRET = os.environ.get("CRON_SECRET", "").strip()
@@ -552,6 +556,133 @@ def visit(core, d, ip, ua):
     return 200, {"ok": True}
 
 
+# ---------- live sync from the Google Sheet that Meta's lead form writes to ----------
+# Meta's Google Sheets integration adds a row per lead (id, created_time, ad_name, ..., full_name, phone_number "p:+91...",
+# post_code "z:691001", lead_status). The Apps Script on the admin page posts new rows, and rows whose lead_status changed,
+# here every minute in batches. New people are added like a CSV import; lead_status moves them along our statuses.
+
+SHEET_LADDER = ("new", "welcomed", "in_group", "prebooked")
+SHEET_STATUS = {"CREATED": "", "NEW": "", "CONTACTED": "welcomed", "QUALIFIED": "in_group", "CONVERTED": "prebooked"}
+
+
+def _sheet_status(raw):
+    """A lead stage typed in the sheet's lead_status column, as one of our statuses ('' = leave it)."""
+    v = re.sub(r"[^A-Z]+", "_", str(raw or "").upper()).strip("_")
+    if v in SHEET_STATUS:
+        return SHEET_STATUS[v]
+    if re.search(r"JUNK|SPAM|FAKE|INVALID", v):
+        return "spam"
+    if re.search(r"LOST|UNQUALIFIED|DISQUALIFIED|NOT_INTERESTED|REJECT", v):
+        return "not_interested"
+    return ""
+
+
+def _sheet_get(c):
+    try:
+        v = json.loads(_kv_get(c, "sheet") or "{}")
+    except ValueError:
+        v = {}
+    return v if isinstance(v, dict) else {}
+
+
+def _sheet_field(row, *names):
+    for n in names:
+        v = row.get(n)
+        if v not in (None, ""):
+            return str(v).strip()
+    return ""
+
+
+def _sheet_role(form_name):
+    f = form_name.lower()
+    if re.search(r"rider|delivery|driver", f):
+        return "rider"
+    if re.search(r"shop.?owner|seller|vendor|merchant", f):
+        return "shop"
+    return "customer"
+
+
+def _sheet_apply_status(c, core, lead, raw):
+    """Follow a change in the sheet's lead_status. Only a change counts, so a status set on the admin page stays
+    until the sheet changes again; and the sheet only moves people forward (new → welcomed → in group → pre-booked),
+    or out (not interested, spam)."""
+    raw = str(raw or "").strip()[:40]
+    try:
+        extra = json.loads(lead["extra_json"] or "{}")
+    except ValueError:
+        extra = {}
+    if not raw or extra.get("meta_status") == raw:
+        return False
+    new, cur = _sheet_status(raw), lead["status"]
+    status = cur
+    if new in SHEET_LADDER and cur in SHEET_LADDER and SHEET_LADDER.index(new) > SHEET_LADDER.index(cur):
+        status = new
+    elif new in ("not_interested", "spam"):
+        status = new
+    extra["meta_status"] = raw
+    c.execute("UPDATE d_leads SET status=?, extra_json=?, updated_at=? WHERE id=?",
+              (status, json.dumps(extra, ensure_ascii=False), core.now_iso(), lead["id"]))
+    return status != cur
+
+
+def _sheet_alert(core, s, fresh):
+    if not fresh:
+        return
+    if len(fresh) > 3:
+        text = "%d new leads from your Meta form. See them on the admin page." % len(fresh)
+    else:
+        parts = []
+        for lead in fresh:
+            where = _area_label(lead) + (" %s" % lead["pin"] if lead["pin"] else "")
+            if lead["district"]:
+                where += ", " + _district_name(lead["district"])
+            parts.append("New %s from Meta · %s\n%s · %s\nfrom %s" % (lead["role"], where, lead["name"] or "no name", lead["phone"], lead["src"]))
+        text = "\n\n".join(parts)
+    tg_send(core, _tg_chat(s), text)
+    core.notify(text.replace("\n", " | "))
+
+
+def sheet_sync(core, d, ip, ua):
+    rows = d.get("rows")
+    if not isinstance(rows, list) or len(rows) > 100:
+        return _bad("rows", "Send at most 100 rows at a time.")
+    with closing(core.db()) as c:
+        sh = _sheet_get(c)
+        if not sh.get("key") or not hmac.compare_digest(str(d.get("key") or "").encode(), str(sh["key"]).encode()):
+            return 401, {"ok": False, "error": "key", "message": "Wrong key. Copy the script again from the admin page."}
+        s = settings(c)
+        out, fresh = {"added": 0, "updated": 0, "known": 0, "bad": 0}, []
+        for r in rows:
+            if not isinstance(r, dict):
+                out["bad"] += 1
+                continue
+            r = {str(k).strip().lower(): v for k, v in r.items()}
+            role = _sheet_role(_sheet_field(r, "form_name"))
+            phone = core.norm_phone(re.sub(r"^p:", "", _sheet_field(r, "phone_number", "phone")))
+            if not phone:
+                out["bad"] += 1
+                continue
+            lead = c.execute("SELECT * FROM d_leads WHERE phone=? AND role=?", (phone, role)).fetchone()
+            if lead:
+                out["known"] += 1
+            else:
+                ad = _sheet_field(r, "ad_name", "campaign_name", "form_name")
+                where = " ".join(re.sub(r"^z:", "", _sheet_field(r, k)) for k in ("post_code", "place", "city")).strip()
+                loc = locate_text(core, where, re.sub(r"[^a-z]", "", _sheet_field(r, "district").lower()))
+                _add_lead(c, core, role, phone, _sheet_field(r, "full_name", "name"), loc, ("meta-" + ad) if ad else "meta-form",
+                          "sheet", created=_parse_time(_sheet_field(r, "created_time")))
+                lead = c.execute("SELECT * FROM d_leads WHERE phone=? AND role=?", (phone, role)).fetchone()
+                out["added"] += 1
+                fresh.append(lead)
+            if _sheet_apply_status(c, core, lead, _sheet_field(r, "lead_status")):
+                out["updated"] += 1
+        sh.update(last_at=core.now_iso(), last=out, total_added=int(sh.get("total_added") or 0) + out["added"])
+        _kv_set(c, "sheet", json.dumps(sh))
+        c.commit()
+    _sheet_alert(core, s, fresh)
+    return 200, {"ok": True, **out}
+
+
 def cron_daily(core, auth):
     if CRON_SECRET and not hmac.compare_digest((auth or "").encode(), ("Bearer " + CRON_SECRET).encode()):
         return 401, {"ok": False, "error": "auth"}
@@ -568,7 +699,7 @@ def cron_daily(core, auth):
     return 200, {"ok": True, "sent": True}
 
 
-POSTS = {"join": (join, LIMIT_JOIN), "more": (more, LIMIT_MORE), "visit": (visit, LIMIT_VISIT)}
+POSTS = {"join": (join, LIMIT_JOIN), "more": (more, LIMIT_MORE), "visit": (visit, LIMIT_VISIT), "sheet": (sheet_sync, LIMIT_SHEET)}
 GETS = ("board", "me", "ref", "cron/daily")
 
 
@@ -624,6 +755,7 @@ def dashboard(core, f):
         reqs = c.execute("SELECT r.name, r.name_key, r.kind, r.area, r.district, r.lead_id FROM d_shop_requests r "
                          "JOIN d_leads l ON l.id=r.lead_id WHERE l.status!='spam'").fetchall()
         summary_sent = _kv_get(c, "summary:" + _today_ist())
+        sheet = _sheet_get(c)
     today = _today_ist()
     for r in rows:
         r["day"] = _ist_day(r["created_at"])
@@ -735,7 +867,9 @@ def dashboard(core, f):
                  "days": days, "sources": sorted(srcs.values(), key=lambda e: -(e["customer"] + e["shop"] + e["rider"] + e["visits"] / 1000)),
                  "shops": shops, "referrers": referrers, "leads": shown, "matched": len(sel),
                  "telegram": {"token": bool(TG_TOKEN), "chat": bool(_tg_chat(s)), "summary_sent_today": bool(summary_sent),
-                              "cron_secret": bool(CRON_SECRET)}}
+                              "cron_secret": bool(CRON_SECRET)},
+                 "sheet": {"key": sheet.get("key") or "", "last_at": sheet.get("last_at") or "", "last": sheet.get("last") or {},
+                           "total_added": int(sheet.get("total_added") or 0)}}
 
 
 def _public_settings(s):
@@ -878,6 +1012,13 @@ def admin_api(core, d):
         return 200, {"ok": True, **out}
     if act == "settings":
         return _save_settings(core, d)
+    if act == "sheet_key":  # a new key for the lead sheet's script; the old script stops working
+        with closing(core.db()) as c:
+            sh = _sheet_get(c)
+            sh.update(key=secrets.token_urlsafe(24), made_at=core.now_iso(), last_at="", last={})
+            _kv_set(c, "sheet", json.dumps(sh))
+            c.commit()
+        return 200, {"ok": True}
     if act == "tg_find":
         if not TG_TOKEN:
             return _bad("token", "Add the FK_TG_TOKEN setting first.")
