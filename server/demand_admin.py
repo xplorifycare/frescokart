@@ -80,7 +80,7 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
   <select id="f_status"><option value="">All but spam</option><option value="all">Including spam</option></select>
   <input type="text" id="f_q" placeholder="Search name, number, place, PIN, shop…" style="min-width:240px">
   <span id="f_zone"></span>
-  <span class="muted small">The WhatsApp button opens a ready welcome message and marks the person "welcomed".</span>
+  <span class="muted small">The WhatsApp button opens a ready welcome message (with their area's group link) and marks the person "welcomed".</span>
 </div>
 <div class="box" id="leads"></div>
 
@@ -135,18 +135,24 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
     <li>Delete what is in the editor, paste the script (<b>Copy script</b>) and press <b>Save</b> (the disk icon).</li>
     <li>In the bar above the code choose <b>setup</b>, then press <b>Run</b>. The first time Google asks for permission: pick your account → <b>Advanced</b> →
       <b>Go to … (unsafe)</b> → <b>Allow</b>. It says "unsafe" only because it is your own script, not one Google has reviewed.</li>
-    <li>Done. New leads show up here within about a minute, with a Telegram alert. Changing <code>lead_status</code> in the sheet moves people here too:
-      CONTACTED → Welcomed, QUALIFIED → In group, CONVERTED → Pre-booked, LOST → Not interested, JUNK → Spam.</li>
+    <li>Done. New leads show up here within about a minute, with a Telegram alert.</li>
   </ol>
-  <p class="muted small">Forms with "rider" or "delivery" in their name add riders, "shop owner" adds shop owners, any other form adds customers.
-  The sheet only moves people forward, and a status you set on this page stays until the sheet's lead_status changes again. Changes made here do not go back to the sheet.</p>
+  <p class="muted small"><b>Statuses go both ways.</b> Set them here (the WhatsApp welcome button sets Welcomed by itself) and the script writes them into the sheet's
+  <code>lead_status</code>, which Meta reads: Welcomed → CONTACTED, In group → QUALIFIED, Pre-booked → CONVERTED. It does that every 30 minutes between 7 am and 11 pm,
+  so the database can sleep in between. A change typed in the sheet comes here within a minute: CONTACTED → Welcomed, QUALIFIED → In group, CONVERTED → Pre-booked,
+  LOST → Not interested, JUNK → Spam. Both only move people forward; a sheet saying LOST or JUNK is never overwritten.<br>
+  Forms with "rider" or "delivery" in their name add riders, "shop owner" adds shop owners, any other form adds customers.</p>
   <div class="row"><button class="pri" id="sh_key">Make a key</button><button id="sh_copy" hidden>Copy script</button><span class="msg" id="sh_msg"></span></div>
   <textarea id="sh_code" readonly spellcheck="false" hidden style="width:100%;height:280px;font:12px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:#FAFCFA"></textarea>
 <textarea id="sh_tpl" hidden>// FrescoKart: sends new Meta leads, and lead_status changes, from this sheet to your FrescoKart admin page.
-// Run "setup" once (choose it in the bar above and press Run). After that it checks the sheet every minute by itself.
+// It also writes the statuses you set on the admin page back into lead_status (Welcomed = CONTACTED,
+// In group = QUALIFIED, Pre-booked = CONVERTED), every 30 minutes between 7 am and 11 pm.
+// Run "setup" once (choose it in the bar above and press Run). After that it runs every minute by itself.
 // If you make a new key on the admin page, paste the new script here and run setup again.
 const FK_URL = "{{URL}}";
 const FK_KEY = "{{KEY}}";
+const FK_VERSION = 2;
+const FK_PULL_MINUTES = 30;
 const FK_FIELDS = /^(id|created_time|ad_name|campaign_name|form_name|platform|full_name|phone_number|post_code|district|place|city|lead_status)$/;
 
 function setup() {
@@ -156,11 +162,21 @@ function setup() {
   syncLeads();
 }
 
+function fkPost(body) {
+  body.key = FK_KEY;
+  body.v = FK_VERSION;
+  return UrlFetchApp.fetch(FK_URL, {
+    method: "post", contentType: "application/json", headers: { "X-FK": "1" }, muteHttpExceptions: true,
+    payload: JSON.stringify(body)
+  });
+}
+
 function syncLeads() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
   try {
-    const values = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].getDataRange().getValues();
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    const values = sheet.getDataRange().getValues();
     const head = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
     const props = PropertiesService.getScriptProperties();
     const done = props.getProperties();
@@ -176,10 +192,7 @@ function syncLeads() {
     });
     while (pending.length) {
       const batch = pending.splice(0, 40);
-      const res = UrlFetchApp.fetch(FK_URL, {
-        method: "post", contentType: "application/json", headers: { "X-FK": "1" }, muteHttpExceptions: true,
-        payload: JSON.stringify({ key: FK_KEY, rows: batch.map(function (p) { return p.row; }) })
-      });
+      const res = fkPost({ rows: batch.map(function (p) { return p.row; }) });
       if (res.getResponseCode() !== 200) {
         console.log("FrescoKart answered " + res.getResponseCode() + ": " + res.getContentText());
         return;
@@ -187,6 +200,23 @@ function syncLeads() {
       const marks = {};
       batch.forEach(function (p) { marks["r:" + p.id] = p.mark; });
       props.setProperties(marks);
+    }
+    // statuses set on the admin page, into lead_status here. Only in the day and every 30 minutes,
+    // so the site's database can sleep in between (free database plans count the hours it is awake).
+    const hour = Number(Utilities.formatDate(new Date(), "Asia/Kolkata", "H"));
+    const pCol = head.indexOf("phone_number"), sCol = head.indexOf("lead_status");
+    if (hour >= 7 &amp;&amp; hour !== 23 &amp;&amp; pCol !== -1 &amp;&amp; sCol !== -1 &amp;&amp; Date.now() - Number(done.lastPull || 0) >= FK_PULL_MINUTES * 60000) {
+      props.setProperty("lastPull", String(Date.now()));
+      const res = fkPost({ rows: [], pull: true });
+      if (res.getResponseCode() !== 200) {
+        console.log("FrescoKart answered " + res.getResponseCode() + ": " + res.getContentText());
+        return;
+      }
+      const updates = JSON.parse(res.getContentText()).updates || {};
+      values.slice(1).forEach(function (r, i) {
+        const want = updates[String(r[pCol]).replace(/\D/g, "").slice(-10)];
+        if (want &amp;&amp; String(r[sCol]).trim() !== want) sheet.getRange(i + 2, sCol + 1).setValue(want);
+      });
     }
   } finally {
     lock.releaseLock();
@@ -307,8 +337,10 @@ function renderSheet(){
   $("sh_key").textContent=sh.key?"Make a new key":"Make a key";
   $("sh_code").hidden=$("sh_copy").hidden=!sh.key;
   if(!sh.key){$("sh_state").innerHTML="<p>✗ Not connected yet.</p>";return}
-  $("sh_state").innerHTML="<p>"+(sh.last_at?"✓ Connected. Last news from the sheet "+esc(ago(sh.last_at))+" ("+(last.added||0)+" added, "+(last.updated||0)+" status changes). "+
+  $("sh_state").innerHTML="<p>"+(sh.last_at?"✓ Connected. "+(sh.last_rows_at?"Last leads from the sheet "+esc(ago(sh.last_rows_at))+" ("+(last.added||0)+" added, "+(last.updated||0)+" status changes). ":"")+
+    (sh.last_pull_at?"Statuses last sent to the sheet "+esc(ago(sh.last_pull_at))+" ("+sh.last_pull+" to update). ":"")+
     sh.total_added+" people added from the sheet so far.":"Key made. Waiting for the sheet: paste the script and run setup (steps 2–4).")+"</p>"+
+    (sh.last_at&&sh.v<sh.v_now?'<p class="msg bad">Your sheet still runs the older script, which does not write statuses back. Press <b>Copy script</b>, replace the code in Apps Script, Save, and run <b>setup</b> again.</p>':"")+
     (/^http:\/\/(localhost|127\.)/.test(location.origin)?'<p class="muted small">This is your computer\'s address. Make the key and copy the script on the live site.</p>':"");
   if(S.shKey!==sh.key){S.shKey=sh.key;$("sh_code").value=$("sh_tpl").value.replace("{{URL}}",location.origin+"/api/d/sheet").replace("{{KEY}}",sh.key)}
 }
@@ -325,15 +357,29 @@ function answers(l){
 }
 function areaOf(l){return l.zone_name||l.place||"your area"}
 function joinLink(l){var p=["ref="+l.code];if(l.role!=="customer")p.push("role="+l.role);if(l.lang==="ml")p.push("lang=ml");return location.origin+"/join/"+(l.pin||"")+"?"+p.join("&")}
+// the WhatsApp welcome: their area's group link and, for customers, the "which shops?" question.
+// Lead-form people (sheet or CSV import) never chose a language, so they get Malayalam and English together.
 function welcome(l){
-  var area=areaOf(l),first=(l.name||"").trim().split(/\s+/)[0],link=joinLink(l),ml=l.lang==="ml";
+  return l.origin==="sheet"||l.origin==="import"?welcomeIn(l,true)+"\n\n— English —\n"+welcomeIn(l,false):welcomeIn(l,l.lang==="ml");
+}
+function welcomeIn(l,ml){
+  var area=areaOf(l),first=(l.name||"").trim().split(/\s+/)[0],link=joinLink(l),g=l.group||"";
   var hi=ml?("നമസ്കാരം"+(first?" "+first:"")+"!"):("Hi"+(first?" "+first:"")+"!");
-  if(l.role==="shop")return ml?hi+" FrescoKart-ൽ കട രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. കടയിൽ വന്ന് 10 മിനിറ്റിൽ എല്ലാം വിശദീകരിക്കാം. ഈ ആഴ്ച ഏത് സമയമാണ് സൗകര്യം?"
-    :hi+" Thanks for registering your shop with FrescoKart for "+area+". We'd like to visit and explain how it works. It takes about 10 minutes. What time suits you this week?";
-  if(l.role==="rider")return ml?hi+" FrescoKart ഡെലിവറി റൈഡറായി രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. തുടങ്ങും മുൻപ് ഷിഫ്റ്റും പേയ്‌മെന്റും വിശദീകരിക്കാൻ ഞങ്ങൾ വിളിക്കാം. ടൂവീലറും ലൈസൻസും ഉണ്ടോ?"
-    :hi+" Thanks for registering as a FrescoKart delivery rider for "+area+". Before we start, we'll call you to explain shifts and pay. Do you have a two-wheeler and a licence?";
-  return ml?hi+" FrescoKart "+area+" ലിസ്റ്റിൽ ചേർന്നതിന് നന്ദി 🙌 ആവശ്യത്തിന് വീടുകൾ ചേർന്നാൽ ഞങ്ങൾ തുടങ്ങും. വേഗം എത്താൻ ഈ ലിങ്ക് അയൽക്കാർക്ക് അയക്കൂ: "+link+"\n\nFrescoKart വിവരങ്ങൾ മാത്രമേ അയക്കൂ. വേണ്ടെങ്കിൽ STOP എന്ന് മറുപടി അയക്കൂ."
-    :hi+" Thanks for joining FrescoKart's list for "+area+" 🙌 We start in a place once enough homes join. Share your link with neighbours to get "+area+" there faster: "+link+"\n\nWe'll only message you about FrescoKart. Reply STOP anytime.";
+  var stop=ml?"\n\nFrescoKart വിവരങ്ങൾ മാത്രമേ അയക്കൂ. വേണ്ടെങ്കിൽ STOP എന്ന് മറുപടി അയക്കൂ.":"\n\nWe'll only message you about FrescoKart. Reply STOP anytime.";
+  if(l.role==="shop")return(ml?hi+" FrescoKart-ൽ കട രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. കടയിൽ വന്ന് 10 മിനിറ്റിൽ എല്ലാം വിശദീകരിക്കാം. ഈ ആഴ്ച ഏത് സമയമാണ് സൗകര്യം?"
+    :hi+" Thanks for registering your shop with FrescoKart for "+area+". We'd like to visit and explain how it works. It takes about 10 minutes. What time suits you this week?")+
+    (g?(ml?"\n\nകടയുടമകളുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പ്: ":"\n\nShop owners' WhatsApp group: ")+g:"");
+  if(l.role==="rider")return(ml?hi+" FrescoKart ഡെലിവറി റൈഡറായി രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. തുടങ്ങും മുൻപ് ഷിഫ്റ്റും പേയ്‌മെന്റും വിശദീകരിക്കാൻ ഞങ്ങൾ വിളിക്കാം. ടൂവീലറും ലൈസൻസും ഉണ്ടോ?"
+    :hi+" Thanks for registering as a FrescoKart delivery rider for "+area+". Before we start, we'll call you to explain shifts and pay. Do you have a two-wheeler and a licence?")+
+    (g?(ml?"\n\nറൈഡർമാരുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പ്: ":"\n\nRiders' WhatsApp group: ")+g:"");
+  return ml?hi+" FrescoKart "+area+" ലിസ്റ്റിൽ ചേർന്നതിന് നന്ദി 🙌 ആവശ്യത്തിന് വീടുകൾ ചേർന്നാൽ ഞങ്ങൾ തുടങ്ങും."+
+      (g?"\n\n"+area+" വിവരങ്ങൾക്ക് വാട്സ്ആപ്പിൽ ചേരൂ (ദിവസം പരമാവധി ഒരു മെസേജ്): "+g:"")+
+      "\n\nമീൻ, ഇറച്ചി, പച്ചക്കറി — സാധാരണ അടുത്തുള്ള ഏതൊക്കെ കടകളിൽ നിന്നാണ് വാങ്ങാറ്? അവരെ ആദ്യം കൊണ്ടുവരാൻ ഞങ്ങൾ ശ്രമിക്കാം."+
+      "\n\nവേഗം എത്താൻ ഈ ലിങ്ക് അയൽക്കാർക്ക് അയക്കൂ: "+link+stop
+    :hi+" Thanks for joining FrescoKart's list for "+area+" 🙌 We start in a place once enough homes join."+
+      (g?"\n\n"+area+" updates on WhatsApp (one message a day at most): "+g:"")+
+      "\n\nWhich nearby shops do you usually buy fish, meat and vegetables from? We'll try to bring them on first."+
+      "\n\nShare your link with neighbours to get "+area+" there faster: "+link+stop;
 }
 function weekAsk(l){
   var area=areaOf(l),first=(l.name||"").trim().split(/\s+/)[0];

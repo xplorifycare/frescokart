@@ -12,8 +12,9 @@ JSON routes, all under /api/d/ (on Vercel they reach api/demand.py through a rew
   GET  me?id=&t=        the visitor's own place in the queue and how many people joined with their link
   GET  ref?c=           where the person who shared a link lives, so the page can preselect it
   POST visit            {src}   one count per visitor per day per source, to compare posters and ads
-  POST sheet            {key, rows}   new rows and lead_status changes from the Google Sheet Meta's lead form writes to,
-                        sent every minute by an Apps Script in that sheet (its text and key are on the admin page)
+  POST sheet            {key, v, rows, pull}   new rows and lead_status changes from the Google Sheet Meta's lead form writes
+                        to, sent every minute by an Apps Script in that sheet (its text and key are on the admin page). With
+                        pull, the reply also lists the lead_status values the sheet should now show (set on the admin page).
   GET  cron/daily       the evening summary to Telegram (Vercel Cron calls it once a day)
 The admin page /admin/leads (same password as /admin) shows everything live, sets targets and WhatsApp group links,
 adds leads by hand, imports Meta lead-form CSVs, connects the lead sheet, builds tracked links with QR codes and connects
@@ -563,6 +564,10 @@ def visit(core, d, ip, ua):
 
 SHEET_LADDER = ("new", "welcomed", "in_group", "prebooked")
 SHEET_STATUS = {"CREATED": "", "NEW": "", "CONTACTED": "welcomed", "QUALIFIED": "in_group", "CONVERTED": "prebooked"}
+# the other way: a status set on the admin page, written back into the sheet's lead_status by the script (which Meta reads)
+SHEET_STAGE = {"welcomed": "CONTACTED", "in_group": "QUALIFIED", "prebooked": "CONVERTED"}
+SHEET_RANK = {"": 0, "CREATED": 0, "NEW": 0, "CONTACTED": 1, "QUALIFIED": 2, "CONVERTED": 3}
+SHEET_SCRIPT_V = 2  # the script on the admin page sends its version; an older one in the sheet gets a "copy it again" note
 
 
 def _sheet_status(raw):
@@ -611,7 +616,7 @@ def _sheet_apply_status(c, core, lead, raw):
         extra = json.loads(lead["extra_json"] or "{}")
     except ValueError:
         extra = {}
-    if not raw or extra.get("meta_status") == raw:
+    if "meta_status" in extra and extra["meta_status"] == raw:  # stored even when blank: it marks the person as being in the sheet
         return False
     new, cur = _sheet_status(raw), lead["status"]
     status = cur
@@ -623,6 +628,23 @@ def _sheet_apply_status(c, core, lead, raw):
     c.execute("UPDATE d_leads SET status=?, extra_json=?, updated_at=? WHERE id=?",
               (status, json.dumps(extra, ensure_ascii=False), core.now_iso(), lead["id"]))
     return status != cur
+
+
+def _sheet_updates(c):
+    """lead_status values the sheet should now show, by the last 10 digits of the phone: people moved further on the admin
+    page than the sheet says. Only along CREATED → CONTACTED → QUALIFIED → CONVERTED; a sheet saying LOST or JUNK is left alone."""
+    out = {}
+    for r in c.execute("SELECT phone, status, extra_json FROM d_leads WHERE extra_json LIKE ?", ('%"meta_status"%',)):
+        want = SHEET_STAGE.get(r["status"])
+        if not want:
+            continue
+        try:
+            have = str(json.loads(r["extra_json"] or "{}").get("meta_status") or "").strip().upper()
+        except ValueError:
+            continue
+        if have in SHEET_RANK and SHEET_RANK[want] > SHEET_RANK[have]:
+            out[re.sub(r"\D", "", r["phone"])[-10:]] = want
+    return out
 
 
 def _sheet_alert(core, s, fresh):
@@ -676,11 +698,18 @@ def sheet_sync(core, d, ip, ua):
                 fresh.append(lead)
             if _sheet_apply_status(c, core, lead, _sheet_field(r, "lead_status")):
                 out["updated"] += 1
-        sh.update(last_at=core.now_iso(), last=out, total_added=int(sh.get("total_added") or 0) + out["added"])
+        v = d.get("v")
+        sh.update(last_at=core.now_iso(), v=v if type(v) is int and 0 < v < 100 else 1)  # the first script sent no version
+        if rows:
+            sh.update(last=out, last_rows_at=sh["last_at"], total_added=int(sh.get("total_added") or 0) + out["added"])
+        reply = {"ok": True, **out}
+        if d.get("pull") is True:
+            reply["updates"] = _sheet_updates(c)
+            sh.update(last_pull_at=sh["last_at"], last_pull=len(reply["updates"]))
         _kv_set(c, "sheet", json.dumps(sh))
         c.commit()
     _sheet_alert(core, s, fresh)
-    return 200, {"ok": True, **out}
+    return 200, reply
 
 
 def cron_daily(core, auth):
@@ -862,6 +891,7 @@ def dashboard(core, f):
     shown = sel[:limit]
     for r in shown:  # admin only: lets the page build each person's private "my place" link
         r["t"] = _token(core, r["id"])
+        r["group"] = _group(s, r["role"], r)  # their area's WhatsApp group, for the welcome message
     return 200, {"ok": True, "now": core.now_iso(), "settings": _public_settings(s), "kpis": kpis, "districts": districts,
                  "zones": top_zones, "typed": sorted(typed.values(), key=lambda x: -(x["customer"] + x["shop"] + x["rider"]))[:25],
                  "days": days, "sources": sorted(srcs.values(), key=lambda e: -(e["customer"] + e["shop"] + e["rider"] + e["visits"] / 1000)),
@@ -869,7 +899,9 @@ def dashboard(core, f):
                  "telegram": {"token": bool(TG_TOKEN), "chat": bool(_tg_chat(s)), "summary_sent_today": bool(summary_sent),
                               "cron_secret": bool(CRON_SECRET)},
                  "sheet": {"key": sheet.get("key") or "", "last_at": sheet.get("last_at") or "", "last": sheet.get("last") or {},
-                           "total_added": int(sheet.get("total_added") or 0)}}
+                           "last_rows_at": sheet.get("last_rows_at") or "", "last_pull_at": sheet.get("last_pull_at") or "",
+                           "last_pull": int(sheet.get("last_pull") or 0), "total_added": int(sheet.get("total_added") or 0),
+                           "v": int(sheet.get("v") or 1), "v_now": SHEET_SCRIPT_V}}
 
 
 def _public_settings(s):
