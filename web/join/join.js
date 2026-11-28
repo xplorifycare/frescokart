@@ -220,6 +220,9 @@
     fbDistrict: "", fbPin: "",
     raceD: ""           // a district: the race then shows only that district's places
   };
+  // a first guess from the address (/join/kollam, /join/691001), so the first board request already brings the group link;
+  // the place list corrects it once loaded (a PIN-area name like /join/edappally is only known from that list)
+  if (state.fb && slugMatch) { if (/^\d{6}$/.test(slugMatch[1])) state.fbPin = slugMatch[1]; else state.fbDistrict = slugMatch[1]; }
 
   function t(key, vars) {
     var s = T[state.lang][key];
@@ -319,8 +322,8 @@
 
   function showFb() {
     if (!state.fb || state.lead) return;
-    $("fb").hidden = false;
     renderFb();
+    $("fb").classList.remove("loading");
   }
 
   function syncOn() {
@@ -455,11 +458,12 @@
     }).join("");
   }
 
+  // with a place, the board also says which WhatsApp group belongs to it (the server finds a PIN's district itself)
+  function boardQuery() { return state.fbPin ? "?pin=" + state.fbPin : state.fbDistrict ? "?district=" + encodeURIComponent(state.fbDistrict) : ""; }
+
   function loadBoard() {
-    var p = [];  // with a place, the board also says which WhatsApp group belongs to it
-    if (state.fbDistrict) p.push("district=" + state.fbDistrict);
-    if (state.fbPin) p.push("pin=" + state.fbPin);
-    return api("board" + (p.length ? "?" + p.join("&") : "")).then(function (j) {
+    state.boardFor = boardQuery();
+    return api("board" + state.boardFor).then(function (j) {
       if (!j.ok) return;
       state.board = j; state.zmap = {};
       j.zones.forEach(function (z) { state.zmap[z[0]] = z; });
@@ -732,7 +736,9 @@
   // ---------- start ----------
   qsa('input[name="role"]').forEach(function (i) { i.checked = i.value === state.role; });
   syncOn();
-  if (state.fb) { document.body.classList.add("joined"); $("form").hidden = true; }  // the welcome card shows once the place and its group are known
+  // the welcome card's outline shows now; its words once the place and its group are known (showFb)
+  if (state.fb) { document.body.classList.add("joined"); $("form").hidden = true; $("fb").hidden = false; }
+  document.documentElement.classList.remove("from-form");  // early.js's stand-in for the line above
   applyText();
 
   var visitKey = "fkj-v-" + (attr.src || attr.ref || "direct");
@@ -757,7 +763,7 @@
       state.raceD = state.fbDistrict;
     }
     applyText();
-    if (state.fb) return loadBoard().then(showFb);
+    if (state.fb) return (boardQuery() === state.boardFor ? boardReady : loadBoard()).then(showFb);
   }).catch(function () { showFb(); });
 
   if (attr.ref) {

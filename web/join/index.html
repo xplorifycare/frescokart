@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Noto+Sans+Malayalam:wght@500;600;700;800&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap">
 <link rel="preload" as="image" href="/img/stage-door.webp">
 <link rel="stylesheet" href="/join/join.css">
+<script src="/join/early.js"></script>
 </head>
 <body>
 <header class="top">
@@ -48,16 +49,17 @@
 
   <main class="col">
     <!-- people who signed up on a Meta Instant Form land here from its thank-you button (?src=meta-form-...): no second form -->
-    <section id="fb" class="card done" hidden aria-live="polite">
+    <!-- "loading" keeps the card's shape (no jump) but hides its words until join.js knows the place and its group -->
+    <section id="fb" class="card done loading" hidden aria-live="polite">
       <div class="done-head">
         <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
-        <h2 id="fb_title"></h2>
-        <p id="fb_sub" class="sub"></p>
+        <h2 id="fb_title">You're on the list!</h2>
+        <p id="fb_sub" class="sub">Thanks for signing up. We'll message you on WhatsApp before FrescoKart starts in your area.</p>
       </div>
       <a id="fb_group" class="btn share" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg>
-        <span id="fb_group_t"></span></a>
-      <p id="fb_group_hint" class="brought"></p>
+        <span id="fb_group_t">Join the WhatsApp group</span></a>
+      <p id="fb_group_hint" class="brought">Updates about your area, one message a day at most</p>
       <a id="fb_share" class="btn outline" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/></svg>
         <span data-t="share_btn_customer">Invite neighbours on WhatsApp</span></a>
