@@ -1044,6 +1044,11 @@ def admin_api(core, d):
         return 200, {"ok": True, **out}
     if act == "settings":
         return _save_settings(core, d)
+    if act == "reset_visits":  # visit counts start again from zero, e.g. after testing; sign-ups stay
+        with closing(core.db()) as c:
+            n = c.execute("DELETE FROM d_visits").rowcount
+            c.commit()
+        return 200, {"ok": True, "deleted": n}
     if act == "sheet_key":  # a new key for the lead sheet's script; the old script stops working
         with closing(core.db()) as c:
             sh = _sheet_get(c)

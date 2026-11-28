@@ -64,7 +64,9 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
 <div class="grid2">
   <div><h2>Districts <small>click to filter the people list</small></h2><div class="box" id="districts"></div></div>
   <div><h2>Sign-ups per day <small>last 15 days, IST</small></h2><div class="box" id="days"></div>
-       <h2>Where sign-ups come from <small>visits are one per person per day</small></h2><div class="box" id="sources" style="max-height:260px"></div></div>
+       <h2>Where sign-ups come from <small>visits are one per person per day</small>
+         <button class="warn" id="v_reset" style="margin-left:auto;padding:3px 9px;font-size:12px" title="Clear the visit counts, for example after testing. Sign-ups stay.">Reset visit counts</button></h2>
+       <div class="box" id="sources" style="max-height:260px"></div></div>
 </div>
 
 <div class="grid2">
@@ -521,6 +523,11 @@ function runImport(){
       .catch(function(){msg("i_msg","Lost the connection. Run the import again: people already added are skipped.",false)});
   })();
 }
+// visit counts: start again from zero (after testing); sign-ups are not touched
+$("v_reset").addEventListener("click",function(){
+  if(!confirm("Clear all visit counts? Sign-ups stay as they are. This cannot be undone."))return;
+  api({action:"reset_visits"}).then(function(j){if(!j.ok)return alert(j.message||j.error);load()});
+});
 // the lead sheet
 $("sh_key").addEventListener("click",function(){
   if(S.d&&S.d.sheet&&S.d.sheet.key&&!confirm("Make a new key? The script already in your sheet stops working until you paste the new one and run setup again."))return;
