@@ -1,18 +1,18 @@
 # FrescoKart
 
-Landing page and order server for FrescoKart, a Kochi service that sells ready-to-cook Kerala fish kits: the fish cut for the dish, cut vegetables and measured masalas in one chilled pack.
+Website and server for FrescoKart, a marketplace of nearby shops in Kerala: fish, meat, vegetables and groceries from the shops people already trust, in one order and one delivery.
 
-Visitors pick a kit, build a basket and place an order, delivered in about 45 minutes. Orders, "tell me when you reach my area" sign-ups and area taps are saved on a server, and you read them on a password-protected admin page that also shows demand by area and by ad campaign.
+Before launch, the home page explains the idea and every button leads to the waiting list at `/join/`, where customers, shop owners and riders sign up by area. The earlier ready-to-cook fish kit service (Kochi) is paused and comes back later: its page is kept as `frescokart-landing.html` and the kit app at `/app/` shows a "paused" screen. Sign-ups and orders are saved on a server and read on password-protected admin pages.
 
 ## What is in this repository
 
 | Path | What it is |
 | --- | --- |
-| `web/` | The site visitors see: `index.html` (generated), `privacy.html` and `img/`. |
+| `web/` | The site visitors see: the home page (`index.html`, `home.css`, `home.js`, written by hand, English and Malayalam), `privacy.html` and `img/`. |
 | `web/join/` | The waiting list at `/join/` for the pre-launch demand test: customers, shop owners and riders sign up by area. |
-| `web/app/` | The customer app at `/app/`: browse, basket, checkout, live order status, cook-along mode. Installable on a phone from the browser. `menu.js` is generated. |
-| `frescokart-landing.html` | The source of the home page. Edit this one. |
-| `build_site.py` | Turns `frescokart-landing.html` into `web/index.html`. |
+| `web/app/` | The kit app at `/app/`: browse, basket, checkout, live order status, cook-along mode. Paused for now (`PAUSED` in `app.js`): only past orders and the account work. `menu.js` is generated. |
+| `frescokart-landing.html` | The earlier kit page, kept (unpublished) for when kits come back. Its script holds the kit menu. |
+| `build_site.py` | Copies the kit menu from `frescokart-landing.html` into `web/app/menu.js`. It no longer touches the home page. |
 | `server/app.py` | The server: orders, sign-ups, area votes, admin page and CSV downloads. SQLite when you run it yourself, Postgres on Vercel. |
 | `server/demand.py`, `server/demand_admin.py` | The waiting list behind `/join/` and its live dashboard at `/admin/leads`. |
 | `api/` | The Vercel functions. Each file is a few lines that point Vercel at `server/app.py`. |
@@ -23,7 +23,6 @@ Visitors pick a kit, build a basket and place an order, delivered in about 45 mi
 Needs Python 3.9 or newer and nothing else.
 
 ```
-python build_site.py
 python server/app.py
 ```
 
@@ -50,7 +49,8 @@ Use the production address for ads and sharing. Preview deployments can sit behi
 
 The app lives at `/app/` on the same address as the site (for example `https://your-domain/app/`). It sends orders to the same server, so they show on the admin page like any other order.
 
-- **Menu and prices** come from the website. Change them in `frescokart-landing.html`, then run `python build_site.py`, which also rewrites `web/app/menu.js`.
+- **Paused.** Kit ordering is off while FrescoKart starts with nearby shops. Set `PAUSED` to `false` in `web/app/app.js` to sell kits again.
+- **Menu and prices** come from the kit page. Change them in `frescokart-landing.html`, then run `python build_site.py`, which rewrites `web/app/menu.js`.
 - **Live status.** When you change an order's status on the admin page (confirmed, preparing, out for delivery, delivered, cancelled), the customer's order screen shows it within about 30 seconds. Each order gets a private key, so only the phone that placed it can follow it.
 - **Install.** On Android, Chrome offers "Install app" (also in the app's Account tab). On iPhone, Safari's Share menu has "Add to Home Screen".
 - **Saved on the phone.** The basket, the customer's details and their order list stay in that phone's browser. There is no login yet.
@@ -78,7 +78,7 @@ The app lives at `/app/` on the same address as the site (for example `https://y
 
 ## Change the page
 
-Edit `frescokart-landing.html`, run `python build_site.py`, and commit the changed files. The business WhatsApp number is the `WA` value near the top of the page script, and it is also written in `web/privacy.html`.
+Edit `web/index.html`, `web/home.css` and `web/home.js` directly, then commit. Every piece of text is in `home.js` in English and Malayalam (the `data-t` keys in the page). Every button goes to `/join/` with a source tag (`home-hero`, `home-shop`, …), so the sign-ups dashboard shows which button brought people; a link to the home page with its own `?src=` keeps that tag instead. The business WhatsApp number is in the footer, and it is also written in `web/privacy.html`.
 
 ## Settings
 
