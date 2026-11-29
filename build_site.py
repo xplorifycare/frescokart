@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build web/app/menu.js from the kit menu in frescokart-landing.html.
+"""Build kits-app/menu.js from the kit menu in frescokart-landing.html.
 
 Since 2026-11-29 the home page (web/index.html, with web/home.css and web/home.js) is written by hand: it is the
 pre-launch page of the marketplace of nearby shops, and every button leads to the waiting list at /join/.
 frescokart-landing.html is the earlier ready-to-cook kit page. It is kept, unpublished, for when kits come back, and
 its script still holds the kit menu (fish, kits, prices, offers, what is inside each kit and the cooking steps).
-This copies that menu into web/app/menu.js for the kit app at /app/, which is paused (see PAUSED in web/app/app.js)
-but can be switched back on. Run it after changing the menu in frescokart-landing.html:
+This copies that menu into kits-app/menu.js for the kit app. The kit app is parked in kits-app/ (not served): /app/ is
+now the customer app of the shops marketplace. To bring kits back, move kits-app/ under web/ again (and set PAUSED to
+false in its app.js). Run it after changing the menu in frescokart-landing.html:
 
   python build_site.py
 
@@ -16,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "frescokart-landing.html"
-MENU = ROOT / "web" / "app" / "menu.js"
+MENU = ROOT / "kits-app" / "menu.js"
 
 
 def menu_js(page):

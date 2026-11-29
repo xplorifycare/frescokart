@@ -40,7 +40,7 @@
       q4: "Can I still order fish kits?",
       a4: "Not right now. We're starting with your nearby shops; our ready-to-cook kits come back later in the same app.",
       last_t: "Be the first in your area.", last_s: "The more homes join, the sooner we start there.",
-      f_wa: "WhatsApp us", f_privacy: "Privacy", made: "Made in Kerala"
+      f_app: "Get the app", f_wa: "WhatsApp us", f_privacy: "Privacy", made: "Made in Kerala"
     },
     ml: {
       title: "FrescoKart: അടുത്തുള്ള കടകൾ, ഇനി നിങ്ങളുടെ ഫോണിൽ",
@@ -76,7 +76,7 @@
       q4: "ഫിഷ് കിറ്റുകൾ ഇപ്പോൾ ഓർഡർ ചെയ്യാമോ?",
       a4: "ഇപ്പോൾ ഇല്ല. ആദ്യം അടുത്തുള്ള കടകളുമായാണ് തുടങ്ങുന്നത്; ഞങ്ങളുടെ റെഡി-ടു-കുക്ക് കിറ്റുകൾ പിന്നീട് ഇതേ ആപ്പിൽ തിരിച്ചുവരും.",
       last_t: "നിങ്ങളുടെ ഏരിയയിൽ ആദ്യം ചേരൂ.", last_s: "കൂടുതൽ വീടുകൾ ചേർന്നാൽ അവിടെ വേഗം തുടങ്ങും.",
-      f_wa: "വാട്സ്ആപ്പ്", f_privacy: "സ്വകാര്യത", made: "കേരളത്തിൽ നിർമ്മിച്ചത്"
+      f_app: "ആപ്പ്", f_wa: "വാട്സ്ആപ്പ്", f_privacy: "സ്വകാര്യത", made: "കേരളത്തിൽ നിർമ്മിച്ചത്"
     }
   };
   // district ids as /api/d/board sends them, with the names from the join page's place list
