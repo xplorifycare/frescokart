@@ -359,29 +359,29 @@ function answers(l){
 }
 function areaOf(l){return l.zone_name||l.place||"your area"}
 function joinLink(l){var p=["ref="+l.code];if(l.role!=="customer")p.push("role="+l.role);if(l.lang==="ml")p.push("lang=ml");return location.origin+"/join/"+(l.pin||"")+"?"+p.join("&")}
-// the WhatsApp welcome: their area's group link and, for customers, the "which shops?" question.
-// Lead-form people (sheet or CSV import) never chose a language, so they get Malayalam and English together.
+// the WhatsApp welcome: their area's group link and, for customers, the "which shops?" question. Kept short, as the owner
+// sends it. Lead-form people (sheet or CSV import) never chose a language: they get Malayalam, which is what the owner sends.
 function welcome(l){
-  return l.origin==="sheet"||l.origin==="import"?welcomeIn(l,true)+"\n\n— English —\n"+welcomeIn(l,false):welcomeIn(l,l.lang==="ml");
+  return welcomeIn(l,l.origin==="sheet"||l.origin==="import"||l.lang==="ml");
 }
 function welcomeIn(l,ml){
   var area=areaOf(l),first=(l.name||"").trim().split(/\s+/)[0],link=joinLink(l),g=l.group||"";
   var hi=ml?("നമസ്കാരം"+(first?" "+first:"")+"!"):("Hi"+(first?" "+first:"")+"!");
-  var stop=ml?"\n\nFrescoKart വിവരങ്ങൾ മാത്രമേ അയക്കൂ. വേണ്ടെങ്കിൽ STOP എന്ന് മറുപടി അയക്കൂ.":"\n\nWe'll only message you about FrescoKart. Reply STOP anytime.";
+  var stop=ml?"\n\nവേണ്ടെങ്കിൽ STOP എന്ന് അയക്കൂ.":"\n\nReply STOP if you'd rather not hear from us.";
   if(l.role==="shop")return(ml?hi+" FrescoKart-ൽ കട രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. കടയിൽ വന്ന് 10 മിനിറ്റിൽ എല്ലാം വിശദീകരിക്കാം. ഈ ആഴ്ച ഏത് സമയമാണ് സൗകര്യം?"
     :hi+" Thanks for registering your shop with FrescoKart for "+area+". We'd like to visit and explain how it works. It takes about 10 minutes. What time suits you this week?")+
     (g?(ml?"\n\nകടയുടമകളുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പ്: ":"\n\nShop owners' WhatsApp group: ")+g:"");
   if(l.role==="rider")return(ml?hi+" FrescoKart ഡെലിവറി റൈഡറായി രജിസ്റ്റർ ചെയ്തതിന് നന്ദി. തുടങ്ങും മുൻപ് ഷിഫ്റ്റും പേയ്‌മെന്റും വിശദീകരിക്കാൻ ഞങ്ങൾ വിളിക്കാം. ടൂവീലറും ലൈസൻസും ഉണ്ടോ?"
     :hi+" Thanks for registering as a FrescoKart delivery rider for "+area+". Before we start, we'll call you to explain shifts and pay. Do you have a two-wheeler and a licence?")+
     (g?(ml?"\n\nറൈഡർമാരുടെ വാട്സ്ആപ്പ് ഗ്രൂപ്പ്: ":"\n\nRiders' WhatsApp group: ")+g:"");
-  return ml?hi+" FrescoKart "+area+" ലിസ്റ്റിൽ ചേർന്നതിന് നന്ദി 🙌 ആവശ്യത്തിന് വീടുകൾ ചേർന്നാൽ ഞങ്ങൾ തുടങ്ങും."+
-      (g?"\n\n"+area+" വിവരങ്ങൾക്ക് വാട്സ്ആപ്പിൽ ചേരൂ (ദിവസം പരമാവധി ഒരു മെസേജ്): "+g:"")+
-      "\n\nമീൻ, ഇറച്ചി, പച്ചക്കറി — സാധാരണ അടുത്തുള്ള ഏതൊക്കെ കടകളിൽ നിന്നാണ് വാങ്ങാറ്? അവരെ ആദ്യം കൊണ്ടുവരാൻ ഞങ്ങൾ ശ്രമിക്കാം."+
+  return ml?hi+" FrescoKart "+area+" ലിസ്റ്റിൽ ചേർന്നതിന് നന്ദി 🙌"+
+      (g?"\n\n"+area+" വിവരങ്ങൾക്ക് വാട്സ്ആപ്പിൽ ചേരൂ: "+g:"")+
+      "\n\nമീൻ, ഇറച്ചി, പച്ചക്കറി സാധാരണ അടുത്തുള്ള ഏതൊക്കെ കടകളിൽ നിന്നാണ് വാങ്ങാറ്? അവരെ ആദ്യം കൊണ്ടുവരാൻ ഞങ്ങൾ ശ്രമിക്കാം."+
       "\n\nവേഗം എത്താൻ ഈ ലിങ്ക് അയൽക്കാർക്ക് അയക്കൂ: "+link+stop
-    :hi+" Thanks for joining FrescoKart's list for "+area+" 🙌 We start in a place once enough homes join."+
-      (g?"\n\n"+area+" updates on WhatsApp (one message a day at most): "+g:"")+
+    :hi+" Thanks for joining FrescoKart's list for "+area+" 🙌"+
+      (g?"\n\n"+area+" updates on WhatsApp: "+g:"")+
       "\n\nWhich nearby shops do you usually buy fish, meat and vegetables from? We'll try to bring them on first."+
-      "\n\nShare your link with neighbours to get "+area+" there faster: "+link+stop;
+      "\n\nShare this link with neighbours to get there faster: "+link+stop;
 }
 function weekAsk(l){
   var area=areaOf(l),first=(l.name||"").trim().split(/\s+/)[0];
