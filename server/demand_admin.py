@@ -140,15 +140,16 @@ ol.steps{margin:6px 0 10px;padding-left:20px}ol.steps li{margin:4px 0}
     <li>Done. New leads show up here within about a minute, with a Telegram alert.</li>
   </ol>
   <p class="muted small"><b>Statuses go both ways.</b> Set them here (the WhatsApp welcome button sets Welcomed by itself) and the script writes them into the sheet's
-  <code>lead_status</code>, which Meta reads: Welcomed → CONTACTED, In group → QUALIFIED, Pre-booked → CONVERTED. It does that every 30 minutes between 7 am and 11 pm,
-  so the database can sleep in between. A change typed in the sheet comes here within a minute: CONTACTED → Welcomed, QUALIFIED → In group, CONVERTED → Pre-booked,
-  LOST → Not interested, JUNK → Spam. Both only move people forward; a sheet saying LOST or JUNK is never overwritten.<br>
+  <code>lead_status</code>, which Meta reads, using Meta's own stage names: In group → QUALIFIED, Pre-booked → CONVERTED. (Meta has no "contacted" stage, so a welcome
+  is not written back.) It does that every 30 minutes between 7 am and 11 pm, so the database can sleep in between. A change typed in the sheet comes here within a minute:
+  QUALIFIED → In group, CONVERTED → Pre-booked,
+  LOST or NOT QUALIFIED → Not interested, JUNK → Spam. Both only move people forward; a sheet saying LOST or JUNK is never overwritten.<br>
   Forms with "rider" or "delivery" in their name add riders, "shop owner" adds shop owners, any other form adds customers.</p>
   <div class="row"><button class="pri" id="sh_key">Make a key</button><button id="sh_copy" hidden>Copy script</button><span class="msg" id="sh_msg"></span></div>
   <textarea id="sh_code" readonly spellcheck="false" hidden style="width:100%;height:280px;font:12px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:#FAFCFA"></textarea>
 <textarea id="sh_tpl" hidden>// FrescoKart: sends new Meta leads, and lead_status changes, from this sheet to your FrescoKart admin page.
-// It also writes the statuses you set on the admin page back into lead_status (Welcomed = CONTACTED,
-// In group = QUALIFIED, Pre-booked = CONVERTED), every 30 minutes between 7 am and 11 pm.
+// It also writes the statuses you set on the admin page back into lead_status, in Meta's stage names
+// (In group = QUALIFIED, Pre-booked = CONVERTED), every 30 minutes between 7 am and 11 pm.
 // Run "setup" once (choose it in the bar above and press Run). After that it runs every minute by itself.
 // If you make a new key on the admin page, paste the new script here and run setup again.
 const FK_URL = "{{URL}}";

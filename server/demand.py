@@ -563,10 +563,13 @@ def visit(core, d, ip, ua):
 # here every minute in batches. New people are added like a CSV import; lead_status moves them along our statuses.
 
 SHEET_LADDER = ("new", "welcomed", "in_group", "prebooked")
-SHEET_STATUS = {"CREATED": "", "NEW": "", "CONTACTED": "welcomed", "QUALIFIED": "in_group", "CONVERTED": "prebooked"}
-# the other way: a status set on the admin page, written back into the sheet's lead_status by the script (which Meta reads)
-SHEET_STAGE = {"welcomed": "CONTACTED", "in_group": "QUALIFIED", "prebooked": "CONVERTED"}
-SHEET_RANK = {"": 0, "CREATED": 0, "NEW": 0, "CONTACTED": 1, "QUALIFIED": 2, "CONVERTED": 3}
+SHEET_STATUS = {"CREATED": "", "NEW": "", "INTAKE": "", "CONTACTED": "welcomed", "QUALIFIED": "in_group", "CONVERTED": "prebooked"}
+# The other way: a status set on the admin page, written back into the sheet's lead_status by the script, which Meta
+# reads. Only Meta's own funnel stages (intake, qualified, converted, lost, not qualified; see Meta's help article
+# "Connect Google Sheets with Meta to share conversion leads data"). Meta has no "contacted" stage, so a welcome
+# is not written back: the lead stays at intake until they join the group.
+SHEET_STAGE = {"in_group": "QUALIFIED", "prebooked": "CONVERTED"}
+SHEET_RANK = {"": 0, "CREATED": 0, "NEW": 0, "INTAKE": 0, "CONTACTED": 1, "QUALIFIED": 2, "CONVERTED": 3}
 SHEET_SCRIPT_V = 2  # the script on the admin page sends its version; an older one in the sheet gets a "copy it again" note
 
 
@@ -577,7 +580,7 @@ def _sheet_status(raw):
         return SHEET_STATUS[v]
     if re.search(r"JUNK|SPAM|FAKE|INVALID", v):
         return "spam"
-    if re.search(r"LOST|UNQUALIFIED|DISQUALIFIED|NOT_INTERESTED|REJECT", v):
+    if re.search(r"LOST|UNQUALIFIED|DISQUALIFIED|NOT_QUALIFIED|NOT_INTERESTED|ARCHIV|REJECT", v):
         return "not_interested"
     return ""
 
