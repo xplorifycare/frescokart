@@ -3,7 +3,7 @@
    16px gutters. Phone first; wider layouts from 720px and 960px. */
 :root{
   --green:#006B48;--green-d:#0B3D2C;--green-t:#E6F5EC;--mint:#EAF3EC;--lime:#A8E63D;--orange:#C8380A;--orange-d:#A82E06;--sea:#0A5C8C;
-  --ink:#0E1F17;--ink2:#2B3830;--muted:#56645C;--line:#E3E7E4;--line2:#C9D3CC;--surface:#F3F5F4;
+  --ink:#0E1F17;--ink2:#2B3830;--muted:#56645C;--line:#E3E7E4;--line2:#C9D3CC;--surface:#F3F5F4;--cream:#F9F6EA;
   --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,monospace;--ml:'Noto Sans Malayalam','Plus Jakarta Sans',sans-serif;
   --shadow:0 1px 2px rgba(14,31,23,.06),0 10px 30px rgba(14,31,23,.08);
@@ -44,25 +44,25 @@ body.is-ml .board-tag{font:700 12px/1 var(--ml);letter-spacing:0}
 .track{display:flex;width:max-content;animation:roll 46s linear infinite;font:600 12px/1 var(--mono);letter-spacing:.1em;color:rgba(255,255,255,.88);white-space:nowrap}
 @keyframes roll{to{transform:translateX(-50%)}}
 
-/* hero: a real photo with the words on a soft scrim */
-.hero{position:relative;height:min(640px,calc(100svh - 96px));min-height:560px;overflow:hidden;background:var(--green-d)}
-.hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,24,16,0) 18%,rgba(6,24,16,.55) 48%,rgba(6,24,16,.92) 100%)}
-.hero-txt{position:absolute;left:0;right:0;bottom:0;z-index:1;color:#fff;padding:0 16px 28px;max-width:1180px;margin:0 auto}
-.pill{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:6px 12px 6px 10px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);font-size:13px;font-weight:700}
+/* hero in the poster theme: cream with Kerala line-art (the picture's own background colour, so they meet seamlessly).
+   Phones: the words, then the tall picture. 720px+: the wide picture under the words. 960px+: the words on its empty left. */
+.hero{position:relative;display:flex;flex-direction:column;background:var(--cream);overflow:hidden}
+.hero-txt{order:-1;position:relative;z-index:2;color:var(--ink);padding:28px 16px 4px;width:100%;max-width:1180px;margin:0 auto}
+.hero-pic img{width:100%;height:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:6px 12px 6px 10px;border-radius:999px;background:rgba(0,107,72,.09);color:var(--green-d);font-size:13px;font-weight:700}
 .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(168,230,61,.7);animation:ping 2s infinite}
 @keyframes ping{70%{box-shadow:0 0 0 8px rgba(168,230,61,0)}100%{box-shadow:0 0 0 0 rgba(168,230,61,0)}}
-h1{font:800 38px/1.02 var(--display);letter-spacing:-.04em;margin:0 0 12px;text-wrap:balance;max-width:12ch}
+h1{font:800 38px/1.02 var(--display);letter-spacing:-.04em;margin:0 0 12px;text-wrap:balance;max-width:12ch;color:var(--green-d)}
 body.is-ml h1{font:800 29px/1.3 var(--ml);letter-spacing:0;max-width:16ch}
-.lede{margin:0 0 20px;color:rgba(255,255,255,.9);font-size:16px;max-width:34em}
+.lede{margin:0 0 20px;color:var(--ink2);font-size:16px;max-width:34em}
 .cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:0 20px;border-radius:14px;background:var(--orange);color:#fff;text-decoration:none;
   font:800 17px/1.2 var(--body);letter-spacing:-.01em;text-align:center;box-shadow:0 6px 16px rgba(200,56,10,.28);transition:transform .12s,background-color .15s}
 body.is-ml .cta{font:700 16px/1.3 var(--ml)}
 .cta:hover{background:var(--orange-d)}
 .cta:active{transform:scale(.98)}
 .cta .arr{font-size:20px;line-height:1}
-.trust{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0;margin:14px 0 0;color:rgba(255,255,255,.85);font-size:13px;font-weight:600}
-.trust li::before{content:"✓";color:var(--lime);font-weight:800;margin-right:5px}
+.trust{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0;margin:14px 0 0;color:var(--muted);font-size:13px;font-weight:600}
+.trust li::before{content:"✓";color:var(--green);font-weight:800;margin-right:5px}
 
 /* sections */
 .sec{padding:44px 0}
@@ -188,6 +188,9 @@ body.is-ml .made{font:600 12px/1.4 var(--ml);letter-spacing:0;text-transform:non
 
 @media (min-width:720px){
   .top-join{display:inline-block}
+  .hero .cta{display:inline-flex;width:auto;padding:0 28px}
+  .hero .trust{justify-content:flex-start}
+  .hero-txt{padding-top:36px}
   .shops{grid-template-columns:repeat(4,minmax(0,1fr))}
   .one{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
   .one img{height:100%;aspect-ratio:auto;min-height:240px}
@@ -205,10 +208,6 @@ body.is-ml .made{font:600 12px/1.4 var(--ml);letter-spacing:0;text-transform:non
 @media (min-width:960px){
   .top-in{padding:10px 24px}
   .board{padding-left:max(24px,calc((100% - 1180px) / 2 + 24px))}
-  .hero{height:620px;min-height:0}
-  .hero::after{background:linear-gradient(90deg,rgba(6,24,16,.88) 0%,rgba(6,24,16,.6) 42%,rgba(6,24,16,0) 75%)}
-  .hero-txt{top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:0 24px;max-width:1180px}
-  .hero-txt>*{max-width:560px}
   h1{font-size:60px}
   body.is-ml h1{font-size:44px}
   .lede{font-size:18px}
@@ -221,4 +220,15 @@ body.is-ml .made{font:600 12px/1.4 var(--ml);letter-spacing:0;text-transform:non
   .race{padding:28px 26px;max-width:760px;margin:0 auto}
   .race h2{font-size:26px}
   .last .cta{width:auto;display:inline-flex}
+}
+
+/* wide screens: the words on the picture's empty cream left side (below 1200px they would cover the shops) */
+@media (min-width:1200px){
+  .hero{display:block}  /* grows with the words (the Malayalam column is taller), never shorter than the picture band */
+  .hero-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center}
+  .hero::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:linear-gradient(90deg,var(--cream) 0%,rgba(249,246,234,.9) 28%,rgba(249,246,234,0) 50%)}  /* calms the line-art behind the words */
+  .hero-txt{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:clamp(560px,48vw,720px);padding:40px 24px}
+  .hero-txt>*{max-width:520px}
+  .hero-txt .cta{align-self:flex-start}
 }

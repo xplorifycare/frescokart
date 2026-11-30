@@ -18,7 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Noto+Sans+Malayalam:wght@500;600;700;800&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap">
-<link rel="preload" as="image" href="/img/stage-door.webp">
+<link rel="preload" as="image" href="/img/hero-tall-720.webp" media="(max-width: 719px)">
+<link rel="preload" as="image" href="/img/hero-wide-1280.webp" media="(min-width: 720px)">
 <link rel="stylesheet" href="/home.css">
 </head>
 <body>
@@ -42,8 +43,15 @@
 </div>
 
 <main>
+  <!-- hero in the poster theme: cream with Kerala line-art; four shops come out of the phone and meet in one road home.
+       Phones: the words, then the tall picture. From 720px the wide picture; from 960px the words sit on its empty left side. -->
   <section class="hero" aria-labelledby="h1">
-    <img class="hero-img" src="/img/stage-door.webp" alt="" width="1200" height="670" fetchpriority="high">
+    <picture class="hero-pic">
+      <source media="(min-width: 720px)" srcset="/img/hero-wide-1280.webp 1280w, /img/hero-wide-1920.webp 1920w" sizes="100vw" width="1920" height="1072">
+      <img src="/img/hero-tall-720.webp" srcset="/img/hero-tall-720.webp 720w, /img/hero-tall-1080.webp 1080w" sizes="100vw" width="1080" height="1446"
+        alt="A fish stall, a butcher, a vegetable shop and a grocer come out of the FrescoKart app, and their roads meet in one: a rider brings the order to a Kerala home"
+        fetchpriority="high">
+    </picture>
     <div class="hero-txt">
       <p class="pill"><span class="dot" aria-hidden="true"></span><span data-t="pill">Coming soon across Kerala</span></p>
       <h1 id="h1" data-t="h1">Your nearby shops, in your phone.</h1>
