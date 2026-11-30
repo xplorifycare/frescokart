@@ -14,12 +14,19 @@
     });
   }
   function logout(msg) {
-    S.token = ""; FK.drop("fkr-token"); S.me = null; S.current = null; S.offers = [];
+    S.token = ""; FK.drop("fkr-token"); S.me = null; S.current = null; S.offers = []; S.money = null; S.paid = null;
     clearTimeout(pollTimer); FK.keepAwake(false);
     render();
     if (msg) FK.toast(msg, true);
   }
   function typing() { var a = document.activeElement; return a && a.tagName === "INPUT"; }
+  /* redraw the same screen without jumping to the top, so a QR code stays in view while the customer scans it */
+  function keepPlace(draw) {
+    var at = location.hash, old = $view.querySelector(".scroll"), y = old ? old.scrollTop : 0;
+    draw();
+    var now = $view.querySelector(".scroll");
+    if (now && location.hash === at) now.scrollTop = y;
+  }
 
   function poll() {
     clearTimeout(pollTimer);
@@ -33,7 +40,7 @@
         if (fresh.length && FK.audioReady()) { FK.chime(true); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
         S.seenOffers = S.offers.map(function (o) { return o.id; }).concat(S.seenOffers).slice(0, 100);
         if (hadJob && !S.current && location.hash === "#/job") location.hash = "#/";
-        if (!typing()) render();
+        if (!typing()) keepPlace(render);
       }
       var active = (S.me && S.me.online) || S.current;
       pollTimer = setTimeout(poll, active ? 8000 : 30000);
@@ -78,7 +85,7 @@
 
   function home() {
     drawTabs("ride");
-    var me = S.me || { name: "", online: false, today: { trips: 0, pay: 0, cash: 0 } };
+    var me = S.me || { name: "", online: false, today: { trips: 0, pay: 0 }, cash_held: 0 };
     FK.put($view, h`<div class="scroll">
       <header style="padding:calc(14px + var(--safe-t)) 16px 20px;background:var(--green-d);color:#fff">
         <div class="between"><span class="stack"><span class="kicker" style="color:var(--lime-t)">FRESCOKART RIDER</span><b style="margin-top:6px;font:800 20px/26px var(--display)">Hi, ${me.name.replace(/\s*\(demo\)$/, "")}</b></span>
@@ -106,8 +113,14 @@
       <section class="card" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
         <span class="stack"><b style="font:700 22px/28px var(--body)">${FK.rs(me.today.pay)}</b><span class="t12 muted">earned today</span></span>
         <span class="stack"><b style="font:700 22px/28px var(--body)">${me.today.trips}</b><span class="t12 muted">trips</span></span>
-        <span class="stack"><b style="font:700 22px/28px var(--body)">${FK.rs(me.today.cash)}</b><span class="t12 muted">cash held</span></span></section>
+        <span class="stack"><b style="font:700 22px/28px var(--body)">${FK.rs(me.cash_held)}</b><span class="t12 muted">cash held</span></span></section>
     </div>`);
+  }
+
+  /* what the rider picked at the door for this order; until then, what the customer chose at checkout */
+  function payChoice(o) {
+    var c = S.paid && S.paid.id === o.id ? S.paid.v : o.pay_mode;
+    return c === "upi" && o.status === "picked" && !o.upi ? "cash" : c;
   }
 
   function job() {
@@ -118,8 +131,9 @@
     var live = o.shops.filter(function (s) { return s.status !== "rejected"; });
     var picked = live.filter(function (s) { return s.status === "picked"; }).length;
     var allPicked = o.status === "picked";
+    var paidBy = payChoice(o);
     FK.put($view, h`<div class="bar dark"><a class="icon-btn" href="#/" aria-label="Back">${icon("back", 22)}</a>
-      <h1>${allPicked ? "Deliver " + o.ref : "Pickup " + Math.min(picked + 1, live.length) + " of " + live.length}<small>You earn ${FK.rs(o.rider_pay)} · ${o.pay_mode === "cash" ? "collect cash" : "customer pays by UPI"}</small></h1></div>
+      <h1>${allPicked ? "Deliver " + o.ref : "Pickup " + Math.min(picked + 1, live.length) + " of " + live.length}<small>You earn ${FK.rs(o.rider_pay)} · ${paidBy === "cash" ? "collect cash" : "customer pays by UPI"}</small></h1></div>
       <div class="scroll">
         ${live.map(function (s, i) {
           var done = s.status === "picked", ready = s.status === "ready";
@@ -136,11 +150,20 @@
           <div class="between"><span class="stack"><span class="kicker muted">DROP</span><b class="h3" style="margin-top:4px">${o.name || "Customer"}</b><span class="t13 muted">${o.address}, ${o.area}</span></span>${icon("home", 22, ' style="color:var(--orange)"')}</div>
           ${o.notes ? h`<div class="note a" style="margin:10px 0 0">${icon("alert", 18)}<span>“${o.notes}”</span></div>` : ""}
           <div class="grid2" style="margin-top:12px"><a class="btn sm line" href="${FK.tel(o.phone)}" style="width:100%">${icon("phone", 18)}Call</a><a class="btn sm line" href="${FK.mapLink(o.address + ", " + o.area + ", Kochi")}" target="_blank" rel="noopener" style="width:100%">${icon("map", 18)}Map</a></div>
-          <div class="between" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:${o.pay_mode === "cash" ? "var(--orange-t)" : "var(--green-t)"}">
-            <span class="t14" style="color:${o.pay_mode === "cash" ? "#7A2604" : "var(--green-ink)"}">${o.pay_mode === "cash" ? "Collect in cash" : "Customer pays by UPI to FrescoKart"}</span><b style="font:800 22px/1 var(--body)">${FK.rs(o.total)}</b></div>
+          ${allPicked && o.upi ? h`<div class="t14" id="pb-l" style="margin-top:14px">How is the customer paying?</div>
+            <div class="grid2" role="radiogroup" aria-labelledby="pb-l" style="margin-top:8px">
+              <button class="tile-opt" role="radio" aria-checked="${paidBy === "cash"}" data-act="paid-by" data-v="cash">Cash</button>
+              <button class="tile-opt" role="radio" aria-checked="${paidBy === "upi"}" data-act="paid-by" data-v="upi">UPI</button></div>` : ""}
+          <div class="between" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:${paidBy === "cash" ? "var(--orange-t)" : "var(--green-t)"}">
+            <span class="t14" style="color:${paidBy === "cash" ? "#7A2604" : "var(--green-ink)"}">${paidBy === "cash" ? "Collect in cash" : "Customer pays by UPI to FrescoKart"}</span><b style="font:800 22px/1 var(--body)">${FK.rs(o.total)}</b></div>
+          ${allPicked && paidBy === "upi" && o.upi ? h`<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:12px;text-align:center">
+              ${o.upi.qr ? h`<img src="${o.upi.qr}" alt="UPI QR code for ${FK.rs(o.upi.amount)} to ${o.upi.name}" style="width:100%;max-width:240px;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff">
+              <span class="t13 muted">Customer scans this with any UPI app</span>` : h`<span class="t13 muted">Customer pays this UPI ID</span>`}
+              <b class="t14" style="overflow-wrap:anywhere">${o.upi.id}</b></div>
+            <div class="note a" style="margin:10px 0 0">${icon("alert", 18)}<span>Hand over only after the customer’s phone shows <b>${FK.rs(o.upi.amount)}</b> paid.</span></div>` : ""}
           ${allPicked ? h`<label class="field" style="margin-top:14px">Customer’s 4-digit delivery code<input class="input code" id="code" inputmode="numeric" maxlength="4" autocomplete="one-time-code" value="${S.code}" placeholder="••••"></label>
             <p class="hint" style="margin:6px 0 0">It is on their order screen. It proves the order reached the right person.</p>
-            <button class="btn green" data-act="deliver" style="margin-top:12px">Delivered</button>` : h`<p class="hint" style="margin:10px 0 0">Pick up from every shop first.</p>`}
+            <button class="btn green" data-act="deliver" style="margin-top:12px">${paidBy === "upi" ? "UPI paid, delivered" : "Cash collected, delivered"}</button>` : h`<p class="hint" style="margin:10px 0 0">Pick up from every shop first.</p>`}
         </section>
         ${picked === 0 ? h`<button class="link pad" data-act="release" style="color:var(--red)">Can’t do this order? Give it back</button>` : ""}
       </div>`);
@@ -148,22 +171,35 @@
     if (code) code.oninput = function () { S.code = code.value.replace(/\D/g, "").slice(0, 4); if (code.value !== S.code) code.value = S.code; };
   }
 
+  var MONEY = { trip: "Delivery pay", payout: "Paid to you", cash: "Cash from customer", cash_in: "Cash you handed in" };
+
   function today() {
     drawTabs("today");
-    var t = S.me ? S.me.today : { trips: 0, pay: 0, cash: 0 };
+    var t = S.me ? S.me.today : { trips: 0, pay: 0 };
+    var M = S.money, held = M ? M.cash_held : 0;
+    var shown = JSON.stringify([t, M]);
     FK.put($view, h`<div class="bar"><h1 class="lead">Earnings<small>${S.me ? S.me.name : ""}</small></h1></div><div class="scroll">
       <section class="card dark"><div class="kicker" style="color:var(--lime)">TODAY</div>
-        <div style="margin-top:10px;font:700 34px/40px var(--body)">${FK.rs(t.pay)}</div><div class="t13" style="color:#CFE8DA">${t.trips} ${t.trips === 1 ? "trip" : "trips"}</div></section>
-      <section class="card" style="background:${t.cash ? "var(--amber-t)" : "var(--green-t)"}">
-        <div class="between"><span class="stack"><b class="h3" style="color:${t.cash ? "var(--amber-ink)" : "var(--green-ink)"}">${t.cash ? "Cash you are holding" : "No cash to hand over"}</b>
-          <span class="t13" style="color:${t.cash ? "var(--amber-ink)" : "var(--green-ink)"}">${t.cash ? "From cash orders. Hand it to FrescoKart by 10 PM tonight." : "Cash orders show here."}</span></span>
-          <b style="font:700 20px/26px var(--body)">${FK.rs(t.cash)}</b></div></section>
-      <div class="note s">${icon("clock", 20)}<span>Pay goes to your bank every Monday in the pilot. The amounts here are the pilot’s example rates.</span></div>
+        <div style="margin-top:10px;font:700 34px/40px var(--body)">${FK.rs(t.pay)}</div><div class="t13" style="color:#CFE8DA">${t.trips} ${t.trips === 1 ? "trip" : "trips"}</div>
+        <div class="sum" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);color:#E2F2E8"><span>Pay FrescoKart still owes you</span><b style="color:#fff">${M ? FK.rs(M.pay_owed) : ""}</b></div></section>
+      ${M ? h`<section class="card" style="background:${held ? "var(--amber-t)" : "var(--green-t)"}">
+        <div class="between"><span class="stack"><b class="h3" style="color:${held ? "var(--amber-ink)" : "var(--green-ink)"}">${held ? "Cash you are holding" : "No cash to hand over"}</b>
+          <span class="t13" style="color:${held ? "var(--amber-ink)" : "var(--green-ink)"}">${held ? "From cash orders, all days. Hand it to FrescoKart by 10 PM tonight." : "Cash orders show here."}</span></span>
+          <b style="font:700 20px/26px var(--body)">${FK.rs(held)}</b></div></section>` : ""}
+      <div class="sechead"><h2 class="h2">History</h2></div>
+      ${!M ? h`<div class="card"><div class="shim" style="height:90px"></div></div>` : !M.entries.length ? h`<p class="t13 muted pad" style="margin:0">Your deliveries and payments show here.</p>`
+        : h`<section class="card" style="padding:4px 16px">${M.entries.map(function (e) {
+          return h`<div class="between" style="min-height:52px;border-top:1px solid var(--line2)"><span class="stack"><span class="t14">${MONEY[e.kind] || e.kind}</span>
+            <span class="t12 muted">${FK.day(e.at)}${e.ref ? " · " + e.ref : ""}${e.pay_ref ? " · ref " + e.pay_ref : ""}</span></span><b class="t14">${FK.rs(e.amount)}</b></div>`; })}</section>`}
+      <div class="note s">${icon("clock", 20)}<span>FrescoKart marks each payment here with its reference. The amounts are the pilot’s example rates.</span></div>
       <section class="card flush" style="margin-top:12px">
         ${FK.install.possible() ? h`<button class="row" data-act="install" style="width:100%;text-align:left">${icon("box", 20)}<span class="t14">Add this app to the home screen</span>${icon("next", 18)}</button>` : ""}
         <a class="row" href="${FK.tel("+918157863503")}">${icon("phone", 20)}<span class="t14">Call FrescoKart</span>${icon("next", 18)}</a>
         <button class="row" data-act="logout" style="width:100%;text-align:left;color:var(--muted)">${icon("logout", 20)}<span class="t14">Log out of this phone</span><span></span></button></section></div>`);
-    loadMe().then(function () { if (location.hash === "#/today" && S.me && (S.me.today.trips !== t.trips || S.me.today.pay !== t.pay)) today(); });
+    Promise.all([loadMe(), api("/api/m/rider/money")]).then(function (r) {
+      if (r[1].ok) S.money = r[1].data;
+      if (location.hash === "#/today" && S.me && JSON.stringify([S.me.today, S.money]) !== shown) keepPlace(today);
+    });
   }
 
   /* ---------- events ---------- */
@@ -196,10 +232,11 @@
     else if (a === "picked") jobAct({ order_id: S.current.id, action: "picked", shop_id: id }, "Picked up").then(poll);
     else if (a === "deliver") {
       if (!/^\d{4}$/.test(S.code)) { FK.toast("Enter the 4-digit code from the customer.", true); return; }
-      jobAct({ order_id: S.current.id, action: "deliver", code: S.code }, "Delivered. " + FK.rs(S.current.rider_pay) + " added to today.").then(function (ok) {
-        if (ok) { S.code = ""; S.current = null; location.hash = "#/"; loadMe().then(render); poll(); }
+      jobAct({ order_id: S.current.id, action: "deliver", code: S.code, paid_by: payChoice(S.current) }, "Delivered. " + FK.rs(S.current.rider_pay) + " added to today.").then(function (ok) {
+        if (ok) { S.code = ""; S.paid = null; S.current = null; location.hash = "#/"; loadMe().then(render); poll(); }
       });
     }
+    else if (a === "paid-by") { S.paid = { id: S.current.id, v: t.dataset.v }; keepPlace(job); }
     else if (a === "release") { if (confirm("Give this order back? Another rider will take it.")) jobAct({ order_id: S.current.id, action: "release" }, "Order given back").then(function () { location.hash = "#/"; poll(); }); }
     else if (a === "logout") { if (confirm("Log out? You will stop getting orders on this phone.")) { api("/api/m/rider/online", { online: false }).then(function () { logout(); }); } }
   });

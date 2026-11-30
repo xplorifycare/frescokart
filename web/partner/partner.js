@@ -20,7 +20,7 @@
     });
   }
   function logout(msg) {
-    S.token = ""; FK.drop("fkp-token"); S.shop = null; S.orders = []; S.items = null;
+    S.token = ""; FK.drop("fkp-token"); S.shop = null; S.orders = []; S.items = null; S.money = null;
     clearTimeout(pollTimer); FK.ring(false); FK.keepAwake(false); $layer.innerHTML = "";
     render();
     if (msg) FK.toast(msg, true);
@@ -145,7 +145,7 @@
     $tabs.hidden = false;
     FK.put($tabs, h`<a href="#/" ${S.tab === "orders" ? FK.raw('aria-current="page"') : ""} style="position:relative"><span>${icon("receipt", 22)}</span>Orders${n ? h`<b class="badge">${n}</b>` : ""}</a>
       <a href="#/prices" ${S.tab === "prices" ? FK.raw('aria-current="page"') : ""}><span>${icon("tag", 22)}</span>Prices</a>
-      <a href="#/today" ${S.tab === "today" ? FK.raw('aria-current="page"') : ""}><span>${icon("cash", 22)}</span>Today</a>`);
+      <a href="#/today" ${S.tab === "today" ? FK.raw('aria-current="page"') : ""}><span>${icon("cash", 22)}</span>Money</a>`);
   }
   function header(title) {
     return h`<div class="bar"><h1 class="lead">${title}<small>${S.shop ? S.shop.name : ""}</small></h1>
@@ -297,23 +297,41 @@
     };
   }
 
+  function moneyHistory(M) {
+    if (!M) return h`<div class="card"><div class="shim" style="height:90px"></div></div>`;
+    if (!M.entries.length) return h`<p class="t13 muted pad" style="margin:0">Each order you hand over and each payment to you shows here.</p>`;
+    return h`<section class="card" style="padding:4px 16px">${M.entries.map(function (e) {
+      var sale = e.kind === "sale";
+      return h`<div class="between" style="min-height:56px;border-top:1px solid var(--line2)"><span class="stack"><span class="t14">${sale ? e.ref : "Paid to you"}</span>
+        <span class="t12 muted">${FK.day(e.at)}${sale ? " · sale " + FK.rs(e.gross) + ", fee " + FK.rs(e.fee) : e.pay_ref ? " · ref " + e.pay_ref : ""}</span></span>
+        <b class="t14" style="color:${sale ? "var(--ink)" : "var(--green-ink)"}">${sale ? "+" + FK.rs(e.amount) : "−" + FK.rs(e.amount)}</b></div>`;
+    })}</section>`;
+  }
   function todayScreen() {
     S.tab = "today"; drawTabs();
-    var t = S.shop ? S.shop.today : null;
-    FK.put($view, h`${header("Today")}<div class="scroll">
+    var t = S.shop ? S.shop.today : null, M = S.money;
+    var shown = JSON.stringify([t, M]);
+    FK.put($view, h`${header("Money")}<div class="scroll">
       <section class="card dark"><div class="kicker" style="color:var(--lime)">${new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }).toUpperCase()}</div>
         <div style="margin-top:10px;font:700 34px/40px var(--body)">${t ? FK.rs(t.sales) : "—"}</div>
         <div class="t13" style="color:#CFE8DA">${t ? t.orders + (t.orders === 1 ? " order" : " orders") + " picked up" + (t.rejected ? " · " + t.rejected + " turned down" : "") : ""}</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)">
           <div class="sum" style="color:#E2F2E8"><span>FrescoKart fee, ${S.shop ? S.shop.fee_pct : 10}%</span><b style="color:#fff">${t ? "−" + FK.rs(t.fee) : ""}</b></div>
-          <div class="sum" style="color:#E2F2E8"><span>Your payout</span><b style="color:#fff">${t ? FK.rs(t.payout) : ""}</b></div></div></section>
-      <div class="note s">${icon("clock", 20)}<span>Pilot payouts reach your bank the next morning. Your statement comes on WhatsApp.</span></div>
+          <div class="sum" style="color:#E2F2E8"><span>Your share today</span><b style="color:#fff">${t ? FK.rs(t.payout) : ""}</b></div></div></section>
+      <section class="card"><div class="between"><span class="stack"><b class="h3">${M && M.owed < 0 ? "Paid to you in advance" : "FrescoKart still owes you"}</b><span class="t12 muted">All days, after the fee</span></span>
+        <b style="font:700 26px/32px var(--body);color:var(--green-ink)">${M ? FK.rs(Math.abs(M.owed)) : "—"}</b></div></section>
+      <div class="sechead"><h2 class="h2">History</h2></div>
+      ${moneyHistory(M)}
+      <div class="note s">${icon("clock", 20)}<span>FrescoKart marks each payment here with its reference. Check it against your bank.</span></div>
       <section class="card flush" style="margin-top:12px">
         ${FK.install.possible() ? h`<button class="row" data-act="install" style="width:100%;text-align:left">${icon("box", 20)}<span class="t14">Add this app to the home screen</span>${icon("next", 18)}</button>` : ""}
         <a class="row" href="${FK.tel("+918157863503")}">${icon("phone", 20)}<span class="t14">Call FrescoKart</span>${icon("next", 18)}</a>
         <button class="row" data-act="logout" style="width:100%;text-align:left;color:var(--muted)">${icon("logout", 20)}<span class="t14">Log out of this phone</span><span></span></button>
       </section></div>`);
-    loadMe().then(function () { if (S.tab === "today" && location.hash === "#/today") { var t2 = S.shop && S.shop.today; if (t2 && (!t || t2.sales !== t.sales || t2.orders !== t.orders)) todayScreen(); } });
+    Promise.all([loadMe(), api("/api/m/shop/money")]).then(function (r) {
+      if (r[1].ok) S.money = r[1].data;
+      if (S.token && S.tab === "today" && location.hash === "#/today" && JSON.stringify([S.shop && S.shop.today, S.money]) !== shown) todayScreen();
+    });
   }
 
   /* ---------- events ---------- */

@@ -238,6 +238,7 @@
     var B = basketLines();
     if (!B.count) { location.hash = "#/basket"; return; }
     var p = S.profile;
+    if (!S.cat.upi) p.pay = "cash";
     var pay = p.pay || "cash";
     FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/basket" aria-label="Back to basket">${icon("back", 22)}</a><h1>Checkout<small>Pay the rider when it arrives</small></h1></div>
       <form class="scroll" id="co" novalidate>
@@ -251,9 +252,9 @@
         </section>
         <section class="card">
           <b class="h3" id="pay-l">Pay the rider with</b>
-          <div class="grid2" role="radiogroup" aria-labelledby="pay-l" style="margin-top:10px">
+          <div class="${S.cat.upi ? "grid2" : ""}" role="radiogroup" aria-labelledby="pay-l" style="margin-top:10px;display:grid">
             <button type="button" class="tile-opt" role="radio" aria-checked="${pay === "cash"}" data-pay="cash">Cash</button>
-            <button type="button" class="tile-opt" role="radio" aria-checked="${pay === "upi"}" data-pay="upi">UPI on delivery</button>
+            ${S.cat.upi ? h`<button type="button" class="tile-opt" role="radio" aria-checked="${pay === "upi"}" data-pay="upi">UPI on delivery</button>` : ""}
           </div>
           <p class="hint" style="margin:10px 0 0">Online payment comes later in the pilot. Pay only the amount shown in the app.</p>
         </section>
@@ -370,7 +371,7 @@
           <div class="sum"><span>Items</span><span>${FK.rs(o.subtotal)}</span></div>
           <div class="sum"><span>Delivery</span><span>${o.delivery_fee ? FK.rs(o.delivery_fee) : "Free"}</span></div>
           <div class="dash"></div>
-          <div class="sum total"><span>${o.status === "delivered" ? "Paid to the rider" : "Pay the rider (" + (o.pay_mode === "upi" ? "UPI" : "cash") + ")"}</span><span>${FK.rs(o.total)}</span></div>
+          <div class="sum total"><span>${o.status === "delivered" ? (o.pay_mode === "upi" ? "Paid by UPI" : "Paid in cash") : o.pay_mode === "upi" ? "Pay by UPI at the door" : "Pay the rider in cash"}</span><span>${FK.rs(o.total)}</span></div>
           ${o.status !== "delivered" && o.shops.some(function (s) { return s.packed_total == null && s.status !== "rejected"; }) ? h`<span class="hint">This changes if a shop packs a little more or less. It is final once every shop has packed.</span>` : ""}
         </section>` : ""}
         <p class="t12 muted pad" style="margin:16px 0 0">Placed at ${FK.clock(o.created_at)}. Need help? Call FrescoKart on WhatsApp +91 81578 63503.</p>

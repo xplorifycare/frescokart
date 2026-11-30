@@ -63,6 +63,10 @@
     if (isNaN(d)) return "";
     return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?([ap])m/i, function (m, a) { return " " + a.toUpperCase() + "M"; });
   };
+  FK.day = function (iso) {  // "29 Nov, 5:30 PM"
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + ", " + FK.clock(iso);
+  };
   FK.minsSince = function (iso) { var d = new Date(iso); return isNaN(d) ? 0 : Math.max(0, Math.floor((Date.now() - d) / 60000)); };
   FK.addMins = function (iso, m) { var d = new Date(iso); return isNaN(d) ? "" : new Date(d.getTime() + m * 60000).toISOString(); };
   FK.tel = function (phone) { return "tel:" + String(phone || "").replace(/[^\d+]/g, ""); };

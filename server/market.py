@@ -8,11 +8,14 @@ Three phone web apps use this module:
 JSON routes, all under /api/m/ (on Vercel they reach api/market.py through a rewrite):
   public  GET catalog, POST orders, GET order?id=&t=, POST order-cancel
   login   POST login {role: "shop" | "rider", phone, pin}
-  shop    GET shop/me, GET shop/orders, POST shop/order, POST shop/open, GET shop/items, POST shop/items
-  rider   GET rider/me, POST rider/online, GET rider/jobs, POST rider/job
-The admin page /admin/market (same password as /admin) adds shops and riders and can follow or cancel any order.
+  shop    GET shop/me, GET shop/orders, POST shop/order, POST shop/open, GET shop/items, POST shop/items, GET shop/money
+  rider   GET rider/me, POST rider/online, GET rider/jobs, POST rider/job, GET rider/money
+The admin page /admin/market (same password as /admin) adds shops and riders, can follow or cancel any order, and
+records the money: payouts to shops and riders, cash handed in by riders, and UPI payments seen in the bank.
 
 The fees and the rider pay below are pilot examples. Change them with the FK_M_* settings, not in the code.
+UPI at the door needs FK_M_UPI_ID (FrescoKart's UPI ID) and, optionally, FK_M_UPI_NAME. Without an ID, customers can
+only choose cash. The QR picture needs the segno package; without it the rider sees the UPI ID and the amount.
 This module never imports server.app: app.py passes itself in as `core`, so a script run and a Vercel import
 share one set of settings.
 """
@@ -26,6 +29,7 @@ import secrets
 import time
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote, urlencode
 
 
 def _num(name, default):
@@ -50,6 +54,10 @@ LIMIT_ORDERS = int(os.environ.get("FK_M_LIMIT_ORDERS", "12"))   # new orders per
 LIMIT_STATUS = int(os.environ.get("FK_M_LIMIT_STATUS", "900"))  # live-order checks per visitor per hour
 IST = timezone(timedelta(hours=5, minutes=30))
 TOKEN_DAYS = 30
+UPI_ID = os.environ.get("FK_M_UPI_ID", "").strip()
+if not re.fullmatch(r"[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}", UPI_ID):
+    UPI_ID = ""  # a mistyped ID must not reach a customer's payment app
+UPI_NAME = os.environ.get("FK_M_UPI_NAME", "").strip() or "FrescoKart"
 
 SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS m_shops(
@@ -84,9 +92,15 @@ CREATE TABLE IF NOT EXISTS m_order_items(
   name TEXT NOT NULL, local_name TEXT, unit TEXT NOT NULL, qty REAL NOT NULL, price REAL NOT NULL, cut TEXT,
   line REAL NOT NULL, packed_qty REAL, is_out INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS m_oi_order ON m_order_items(order_id);
+CREATE TABLE IF NOT EXISTS m_money(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, party TEXT NOT NULL, party_id INTEGER NOT NULL,
+  kind TEXT NOT NULL, order_id INTEGER, amount REAL NOT NULL, gross REAL, fee REAL, ref TEXT, checked_at TEXT,
+  void_at TEXT, demo INTEGER NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS m_money_once ON m_money(kind, party, party_id, order_id);
+CREATE INDEX IF NOT EXISTS m_money_party ON m_money(party, party_id);
 """
 SCHEMA_PG = SCHEMA_SQLITE.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY").replace(" REAL", " DOUBLE PRECISION")
-TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items")
+TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money")
 
 # Starting items for a new shop, by kind. Shops change prices and add their own items in the partner app.
 # Only the fish have photos in web/img; the apps draw a tile for the rest.
@@ -309,6 +323,80 @@ def order_detail(c, oid, viewer):
     return d
 
 
+# ---------------------------------------------------------------- money
+#
+# m_money is a record of every rupee, one row each, never edited. Amounts are whole rupees and always positive.
+#   shop   sale     the shop's share of an order, written when the rider picks it up (gross - fee = amount)
+#   shop   payout   FrescoKart paid the shop
+#   rider  trip     the rider's pay for a delivery
+#   rider  payout   FrescoKart paid the rider
+#   rider  cash     cash the rider took from a customer
+#   rider  cash_in  cash the rider handed to FrescoKart
+#   rider  upi      a UPI payment the rider saw at the door; checked_at is set once it is seen in the bank
+# A mistake in a payout or a cash hand-in is undone by setting void_at, so the row stays on record.
+
+def book(c, core):
+    """Write the money rows that finished pickups and deliveries still lack, and commit. Safe to run any number of times."""
+    sales = c.execute("SELECT os.order_id, os.shop_id, os.picked_at, os.subtotal, os.packed_total, s.fee_pct, o.demo FROM m_order_shops os"
+                      " JOIN m_orders o ON o.id=os.order_id JOIN m_shops s ON s.id=os.shop_id"
+                      " WHERE os.status='picked' AND o.status!='cancelled' AND NOT EXISTS (SELECT 1 FROM m_money m"
+                      " WHERE m.kind='sale' AND m.party='shop' AND m.party_id=os.shop_id AND m.order_id=os.order_id)").fetchall()
+    for r in sales:
+        gross = rupees(r["packed_total"] if r["packed_total"] is not None else r["subtotal"])
+        fee = rupees(gross * r["fee_pct"] / 100.0)  # the fee on the day of the sale; a later change leaves old sales alone
+        c.execute("INSERT INTO m_money(created_at,party,party_id,kind,order_id,amount,gross,fee,demo) VALUES(?,?,?,?,?,?,?,?,?)"
+                  " ON CONFLICT DO NOTHING", (r["picked_at"] or core.now_iso(), "shop", r["shop_id"], "sale", r["order_id"], gross - fee, gross, fee, r["demo"]))
+    trips = c.execute("SELECT o.id, o.rider_id, o.rider_pay, o.total, o.cash_collected, o.pay_mode, o.delivered_at, o.demo FROM m_orders o"
+                      " WHERE o.status='delivered' AND o.rider_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM m_money m"
+                      " WHERE m.kind='trip' AND m.order_id=o.id)").fetchall()
+    for o in trips:
+        at = o["delivered_at"] or core.now_iso()
+        rows = [("trip", rupees(o["rider_pay"] or 0)),
+                ("cash", rupees(o["cash_collected"] or o["total"])) if o["pay_mode"] == "cash" else ("upi", rupees(o["total"]))]
+        for kind, amount in rows:
+            c.execute("INSERT INTO m_money(created_at,party,party_id,kind,order_id,amount,demo) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                      (at, "rider", o["rider_id"], kind, o["id"], amount, o["demo"]))
+    if sales or trips:
+        c.commit()
+
+
+def money_sum(c, party, party_id, kind):
+    return money(c.execute("SELECT COALESCE(SUM(amount),0) FROM m_money WHERE party=? AND party_id=? AND kind=? AND void_at IS NULL",
+                           (party, party_id, kind)).fetchone()[0])
+
+
+def shop_owed(c, shop_id):
+    return money(money_sum(c, "shop", shop_id, "sale") - money_sum(c, "shop", shop_id, "payout"))
+
+
+def rider_owed(c, rider_id):
+    return money(money_sum(c, "rider", rider_id, "trip") - money_sum(c, "rider", rider_id, "payout"))
+
+
+def rider_cash(c, rider_id):
+    return money(money_sum(c, "rider", rider_id, "cash") - money_sum(c, "rider", rider_id, "cash_in"))
+
+
+def money_entries(c, party, party_id):
+    rows = c.execute("SELECT * FROM m_money WHERE party=? AND party_id=? AND void_at IS NULL AND kind!='upi' ORDER BY created_at DESC, id DESC LIMIT 60",
+                     (party, party_id)).fetchall()
+    return [{"id": r["id"], "kind": r["kind"], "at": r["created_at"], "ref": ref_of(r["order_id"]) if r["order_id"] else "",
+             "pay_ref": r["ref"] or "", "amount": money(r["amount"]),
+             "gross": None if r["gross"] is None else money(r["gross"]), "fee": None if r["fee"] is None else money(r["fee"])} for r in rows]
+
+
+def upi_request(oid, total):
+    """What the rider's screen needs so the customer can pay this order by UPI. The QR is empty if segno is missing."""
+    link = "upi://pay?" + urlencode({"pa": UPI_ID, "pn": UPI_NAME, "am": "%.2f" % total, "cu": "INR", "tn": ref_of(oid)},
+                                    quote_via=quote, safe="@")
+    try:
+        import segno
+        qr = segno.make(link, error="m", micro=False).svg_data_uri(scale=6, border=3, dark="#000", light="#fff")
+    except ImportError:
+        qr = ""
+    return {"id": UPI_ID, "name": UPI_NAME, "amount": money(total), "link": link, "qr": qr}
+
+
 # ---------------------------------------------------------------- public routes
 
 def catalog(core):
@@ -318,7 +406,7 @@ def catalog(core):
     by_shop = {}
     for it in items:
         by_shop.setdefault(it["shop_id"], []).append(item_dict(it))
-    return 200, {"ok": True, "areas": AREAS,
+    return 200, {"ok": True, "areas": AREAS, "upi": bool(UPI_ID),
                  "fees": {"delivery": DELIVERY_FEE, "extra_shop": EXTRA_SHOP_FEE, "free_over": FREE_DELIVERY_OVER},
                  "shops": [{"id": s["id"], "name": s["name"], "kind": s["kind"], "area": s["area"], "address": s["address"] or "",
                             "open": bool(s["is_open"]), "min_order": money(s["min_order"]), "demo": bool(s["demo"]),
@@ -342,6 +430,8 @@ def place_order(core, d, ip, ua):
     pay_mode = d.get("pay_mode") if d.get("pay_mode") in ("cash", "upi") else None
     if not pay_mode:
         return bad("pay_mode", "Choose cash or UPI to the rider.")
+    if pay_mode == "upi" and not UPI_ID:
+        return bad("pay_mode", "UPI is not ready yet. Please choose cash.")
     raw = d.get("items")
     if not isinstance(raw, list) or not 1 <= len(raw) <= 40:
         return bad("items", "Your basket is empty.")
@@ -456,15 +546,14 @@ def login(core, d):
 
 def shop_me(c, shop):
     since = today_start_utc()
-    rows = c.execute("SELECT os.subtotal, os.packed_total, os.status, o.status AS ostatus FROM m_order_shops os JOIN m_orders o ON o.id=os.order_id"
-                     " WHERE os.shop_id=? AND o.created_at>=?", (shop["id"], since)).fetchall()
-    done = [r for r in rows if r["status"] == "picked" and r["ostatus"] != "cancelled"]
-    sales = money(sum(r["packed_total"] if r["packed_total"] is not None else r["subtotal"] for r in done))
-    fee = money(sales * shop["fee_pct"] / 100.0)
+    done = c.execute("SELECT amount, gross, fee FROM m_money WHERE party='shop' AND party_id=? AND kind='sale' AND void_at IS NULL"
+                     " AND created_at>=?", (shop["id"], since)).fetchall()
+    rejected = c.execute("SELECT COUNT(*) FROM m_order_shops os JOIN m_orders o ON o.id=os.order_id"
+                         " WHERE os.shop_id=? AND os.status='rejected' AND o.created_at>=?", (shop["id"], since)).fetchone()[0]
     return {"id": shop["id"], "name": shop["name"], "kind": shop["kind"], "area": shop["area"], "open": bool(shop["is_open"]),
             "fee_pct": shop["fee_pct"], "demo": bool(shop["demo"]),
-            "today": {"orders": len(done), "sales": sales, "fee": fee, "payout": money(sales - fee),
-                      "rejected": sum(1 for r in rows if r["status"] == "rejected")}}
+            "today": {"orders": len(done), "sales": money(sum(r["gross"] for r in done)), "fee": money(sum(r["fee"] for r in done)),
+                      "payout": money(sum(r["amount"] for r in done)), "rejected": rejected}}
 
 
 def shop_orders(c, shop):
@@ -605,17 +694,19 @@ def shop_items_save(core, c, shop, d):
 
 def rider_me(c, rider):
     since = today_start_utc()
-    rows = c.execute("SELECT rider_pay, cash_collected, pay_mode FROM m_orders WHERE rider_id=? AND status='delivered' AND delivered_at>=?",
+    rows = c.execute("SELECT amount FROM m_money WHERE party='rider' AND party_id=? AND kind='trip' AND void_at IS NULL AND created_at>=?",
                      (rider["id"], since)).fetchall()
     return {"id": rider["id"], "name": rider["name"], "online": bool(rider["online"]), "demo": bool(rider["demo"]),
-            "today": {"trips": len(rows), "pay": money(sum(r["rider_pay"] or 0 for r in rows)),
-                      "cash": money(sum(r["cash_collected"] or 0 for r in rows if r["pay_mode"] == "cash"))}}
+            "today": {"trips": len(rows), "pay": money(sum(r["amount"] for r in rows))},
+            "pay_owed": rider_owed(c, rider["id"]), "cash_held": rider_cash(c, rider["id"])}  # all days, not only today
 
 
 def rider_jobs(c, rider):
     cur = c.execute("SELECT id FROM m_orders WHERE rider_id=? AND status IN ('placed','accepted','ready','picked') ORDER BY id LIMIT 1",
                     (rider["id"],)).fetchone()
     current = order_detail(c, cur["id"], "rider") if cur else None
+    if current and current["status"] == "picked" and UPI_ID:
+        current["upi"] = upi_request(current["id"], current["total"])
     offers = []
     if rider["online"] and not current:
         for o in c.execute("SELECT id FROM m_orders WHERE rider_id IS NULL AND status IN ('accepted','ready') AND created_at>=?"
@@ -661,10 +752,16 @@ def rider_action(core, c, rider, d):
             if not core.LIMITER.allow(("m-code", str(oid)), 6, 900):
                 return 429, {"ok": False, "error": "rate", "message": "Too many wrong codes. Call FrescoKart."}
             return 400, {"ok": False, "error": "code", "message": "That code does not match. Ask the customer to read it from their app."}
-        c.execute("UPDATE m_orders SET status='delivered', delivered_at=?, cash_collected=?, updated_at=? WHERE id=?",
-                  (now, o["total"], now, oid))
+        # the customer may change their mind at the door, so the rider says how they actually paid
+        paid_by = d.get("paid_by") if d.get("paid_by") in ("cash", "upi") else o["pay_mode"]
+        if paid_by == "upi" and not UPI_ID:
+            return bad("paid_by", "UPI is not set up. Collect cash.")
+        n = c.execute("UPDATE m_orders SET status='delivered', delivered_at=?, pay_mode=?, cash_collected=?, updated_at=?"
+                      " WHERE id=? AND status='picked'", (now, paid_by, o["total"] if paid_by == "cash" else 0, now, oid)).rowcount
         c.commit()
-        core.notify("Shop order %s delivered by %s." % (ref_of(oid), rider["name"]))
+        if n:
+            book(c, core)
+            core.notify("Shop order %s delivered by %s, paid by %s." % (ref_of(oid), rider["name"], paid_by))
         return 200, {"ok": True}
     elif action == "release":
         if c.execute("SELECT COUNT(*) FROM m_order_shops WHERE order_id=? AND status='picked'", (oid,)).fetchone()[0]:
@@ -676,6 +773,7 @@ def rider_action(core, c, rider, d):
         return bad("action", "Unknown action.")
     recompute(c, core, oid)
     c.commit()
+    book(c, core)
     return 200, {"ok": True}
 
 
@@ -723,8 +821,15 @@ def handle(h, core, method, route):
             who = read_token(core, c, h.headers.get("X-FK-Auth", ""), role)
             if not who:
                 return h.send_json(401, {"ok": False, "error": "auth", "message": "Please log in again."})
+            if route in ("shop/me", "shop/money", "rider/me", "rider/money"):
+                book(c, core)  # catches up orders finished before the money record existed
             if route == "shop/me":
                 return h.send_json(200, {"ok": True, "shop": shop_me(c, who)})
+            if route == "shop/money":
+                return h.send_json(200, {"ok": True, "owed": shop_owed(c, who["id"]), "entries": money_entries(c, "shop", who["id"])})
+            if route == "rider/money":
+                return h.send_json(200, {"ok": True, "pay_owed": rider_owed(c, who["id"]), "cash_held": rider_cash(c, who["id"]),
+                                         "entries": money_entries(c, "rider", who["id"])})
             if route == "shop/orders":
                 return h.send_json(200, {"ok": True, "orders": shop_orders(c, who), "open": bool(who["is_open"])})
             if route == "shop/order":
@@ -821,8 +926,38 @@ def admin_api(core, d):
             add_items(c, core, s["id"], s["kind"])
         elif action == "cancel_order":
             oid = d.get("id") if type(d.get("id")) is int else 0
-            c.execute("UPDATE m_orders SET status='cancelled', cancel_reason=?, updated_at=? WHERE id=? AND status NOT IN ('delivered','cancelled')",
-                      (core.clean(d.get("reason"), 120) or "Cancelled by FrescoKart", now, oid))
+            n = c.execute("UPDATE m_orders SET status='cancelled', cancel_reason=?, updated_at=? WHERE id=? AND status NOT IN ('delivered','cancelled')",
+                          (core.clean(d.get("reason"), 120) or "Cancelled by FrescoKart", now, oid)).rowcount
+            if n:  # as before, a cancelled order owes the shops nothing, even after a pickup
+                c.execute("UPDATE m_money SET void_at=? WHERE order_id=? AND kind='sale' AND void_at IS NULL", (now, oid))
+        elif action in ("pay", "cash_in"):
+            party = "rider" if action == "cash_in" else d.get("party")
+            pid = d.get("id")
+            if party not in ("shop", "rider") or type(pid) is not int:
+                return bad("id", "Who is this for?")
+            who = c.execute("SELECT * FROM %s WHERE id=?" % ("m_shops" if party == "shop" else "m_riders"), (pid,)).fetchone()
+            if not who:
+                return bad("id", "Who is this for?")
+            book(c, core)
+            due = rider_cash(c, pid) if action == "cash_in" else shop_owed(c, pid) if party == "shop" else rider_owed(c, pid)
+            try:
+                amount = float(str(d.get("amount") or "").replace(",", "").strip())
+            except ValueError:
+                return bad("amount", "Enter the amount in rupees.")
+            # the range check comes first: it also turns away "nan" and "inf", and stops a second click paying twice
+            if not (1 <= amount <= due + 0.001 and amount == int(amount)):
+                return bad("amount", "Enter whole rupees, from 1 up to Rs %g, which is what is %s now." % (max(due, 0), "held" if action == "cash_in" else "owed"))
+            ref = core.clean(d.get("ref"), 60)
+            if action == "pay" and len(ref) < 3:
+                return bad("ref", "Enter the UPI reference of the payment (or write cash).")
+            c.execute("INSERT INTO m_money(created_at,party,party_id,kind,amount,ref,demo) VALUES(?,?,?,?,?,?,?)",
+                      (now, party, pid, "cash_in" if action == "cash_in" else "payout", amount, ref, who["demo"]))
+        elif action == "upi_seen":
+            c.execute("UPDATE m_money SET checked_at=? WHERE id=? AND kind='upi' AND checked_at IS NULL",
+                      (now, d.get("id") if type(d.get("id")) is int else 0))
+        elif action == "undo_money":
+            c.execute("UPDATE m_money SET void_at=? WHERE id=? AND kind IN ('payout','cash_in') AND void_at IS NULL",
+                      (now, d.get("id") if type(d.get("id")) is int else 0))
         elif action == "assign_rider":
             oid, rid = d.get("id"), d.get("rider_id")
             if type(oid) is not int or not (rid is None or type(rid) is int):
@@ -847,6 +982,7 @@ def admin_api(core, d):
                 for t in ("m_order_items", "m_order_shops"):
                     c.execute("DELETE FROM %s WHERE order_id=?" % t, (r["id"],))
                 c.execute("DELETE FROM m_orders WHERE id=?", (r["id"],))
+            c.execute("DELETE FROM m_money WHERE demo=1")
             c.execute("DELETE FROM m_shops WHERE demo=1")
             c.execute("DELETE FROM m_riders WHERE demo=1")
         else:
@@ -877,6 +1013,9 @@ document.addEventListener("click",function(e){var b=e.target.closest("button[dat
  var d={action:b.dataset.act};if(b.dataset.id)d.id=+b.dataset.id;if(b.dataset.on)d.on=b.dataset.on==="1";
  if(b.dataset.ask){var v=prompt(b.dataset.ask);if(v===null)return;d[b.dataset.field||"pin"]=v}
  if(b.dataset.act==="assign_rider"){var s=document.getElementById("rs"+b.dataset.id);d.rider_id=s.value?+s.value:null}
+ if(b.dataset.party)d.party=b.dataset.party;
+ if(b.dataset.amount){var a=prompt(b.dataset.act==="pay"?"Amount you paid, in rupees":"Cash you received, in rupees",b.dataset.amount);if(a===null)return;d.amount=a;
+  if(b.dataset.act==="pay"){var u=prompt("UPI reference number of the payment (or write cash)");if(u===null)return;d.ref=u}}
  if(b.dataset.confirm&&!confirm(b.dataset.confirm))return;post(d)});
 setTimeout(function(){if(!document.querySelector("input:focus,select:focus"))location.reload()},30000);
 """
@@ -885,10 +1024,16 @@ setTimeout(function(){if(!document.querySelector("input:focus,select:focus"))loc
 def render_admin(core):
     esc = html.escape
     with closing(core.db()) as c:
+        book(c, core)
         shops = c.execute("SELECT s.*, (SELECT COUNT(*) FROM m_items i WHERE i.shop_id=s.id) AS n_items FROM m_shops s ORDER BY s.id").fetchall()
         riders = c.execute("SELECT * FROM m_riders ORDER BY id").fetchall()
         orders = [order_detail(c, r["id"], "admin") for r in c.execute("SELECT id FROM m_orders ORDER BY id DESC LIMIT 60").fetchall()]
+        dues = [("shop", s["id"], s["name"], shop_owed(c, s["id"]), 0.0) for s in shops]
+        dues += [("rider", r["id"], r["name"], rider_owed(c, r["id"]), rider_cash(c, r["id"])) for r in riders]
+        upi_open = c.execute("SELECT * FROM m_money WHERE kind='upi' AND checked_at IS NULL ORDER BY id DESC LIMIT 60").fetchall()
+        paid = c.execute("SELECT * FROM m_money WHERE kind IN ('payout','cash_in') AND void_at IS NULL ORDER BY id DESC LIMIT 30").fetchall()
     rider_names = {r["id"]: r["name"] for r in riders}
+    shop_names = {s["id"]: s["name"] for s in shops}
     tone = {"placed": "a", "accepted": "a", "ready": "a", "picked": "a", "delivered": "g", "cancelled": "r", "new": "a", "rejected": "r"}
 
     def tag(s):
@@ -932,12 +1077,39 @@ def render_admin(core):
             return '<div class="wrap"><div class=empty>%s</div></div>' % empty
         return '<div class="wrap"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % ("".join("<th>%s</th>" % h for h in head), rows)
 
+    def rs(x):
+        return ("-Rs " if x < 0 else "Rs ") + "{:,.0f}".format(abs(x))
+
+    due_rows = ""
+    for party, pid, name, owed, cash in dues:
+        if not owed and not cash:
+            continue
+        buttons = ""
+        if cash > 0:
+            buttons += '<button class=l data-act=cash_in data-id=%d data-amount=%d>Cash received</button> ' % (pid, cash)
+        if owed > 0:
+            buttons += '<button class=l data-act=pay data-party=%s data-id=%d data-amount=%d>Mark paid</button>' % (party, pid, owed)
+        due_rows += ("<tr><td><b>%s</b><br><span class=muted>%s</span></td><td class=num>%s</td><td class=num>%s</td><td>%s</td></tr>"
+                     % (esc(name), party, rs(owed) + (" (paid ahead)" if owed < 0 else ""), rs(cash) if party == "rider" else "", buttons))
+    upi_rows = "".join(
+        "<tr><td><b>%s</b></td><td class=num>%s</td><td>%s<br><span class=muted>%s</span></td><td><button class=l data-act=upi_seen data-id=%d>Seen in bank</button></td></tr>"
+        % (ref_of(m["order_id"]), rs(m["amount"]), esc(rider_names.get(m["party_id"], "")), esc(core.to_ist(m["created_at"])), m["id"]) for m in upi_open)
+    paid_rows = "".join(
+        '<tr><td>%s</td><td><b>%s</b><br><span class=muted>%s</span></td><td class=num>%s</td><td>%s</td><td><button class=l data-act=undo_money data-id=%d data-confirm="Undo this entry?">Undo</button></td></tr>'
+        % (esc(core.to_ist(m["created_at"])), esc((shop_names if m["party"] == "shop" else rider_names).get(m["party_id"], "")),
+           "paid to " + m["party"] if m["kind"] == "payout" else "cash received from rider", rs(m["amount"]), esc(m["ref"] or ""), m["id"])
+        for m in paid)
+    upi_note = ("UPI at the door goes to <b>%s</b>." % esc(UPI_ID)) if UPI_ID else "UPI is off: set FK_M_UPI_ID to offer it. Customers can only choose cash."
+
     return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>FrescoKart shops admin</title><style>%s%s</style>
 <header><b>FrescoKart shops pilot</b><span><a href="/admin">Kit orders</a><a href="/market/">Customer app</a><a href="/partner/">Shop app</a><a href="/rider/">Rider app</a></span></header>
 <main>
 <div class="note">Pilot settings: delivery Rs %g for one shop, Rs %g more for each extra shop, free over Rs %g; shop fee %g%%; rider pay Rs %g a trip plus Rs %g for each extra pickup; areas %s. These are examples. Change them with the FK_M_ settings in Vercel.</div>
 <h2>Orders</h2>%s
+<h2>Money to settle</h2><p class="muted">%s Pay from your bank or UPI app first, then press "Mark paid".</p>%s
+<h2>UPI payments to check</h2>%s
+<h2>Recent payments</h2>%s
 <h2>Shops</h2>%s
 <form class="row" data-action="add_shop">
 <label>Shop name<input name="name" required></label><label>Kind<select name="kind">%s</select></label><label>Area<select name="area">%s</select></label>
@@ -956,6 +1128,9 @@ def render_admin(core):
         core.ADMIN_CSS, ADMIN_EXTRA_CSS, DELIVERY_FEE, EXTRA_SHOP_FEE, FREE_DELIVERY_OVER, SHOP_FEE_PCT, RIDER_TRIP_PAY, RIDER_EXTRA_PICKUP,
         esc(", ".join(AREAS)),
         table(["Order", "Status", "Customer", "Shops", "Total", "Rider", ""], order_rows, "No shop orders yet."),
+        upi_note, table(["Who", "You owe them", "Cash they hold for you", ""], due_rows, "Nothing to settle."),
+        table(["Order", "Amount", "Rider and time", ""], upi_rows, "No UPI payments waiting to be checked."),
+        table(["Time", "Who", "Amount", "Reference", ""], paid_rows, "No payments recorded yet."),
         table(["Shop", "Owner", "Items", "Status", ""], shop_rows, "No shops yet. Add the first one below."),
         kind_opts, area_opts, SHOP_FEE_PCT,
         table(["Rider", "Mobile", "Status", ""], rider_rows, "No riders yet."),
