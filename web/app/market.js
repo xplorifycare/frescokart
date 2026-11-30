@@ -115,6 +115,7 @@
           : h`<div class="pad" style="padding-top:20px">${[1, 2, 3, 4].map(function () { return h`<div class="row" style="grid-template-columns:88px 1fr;padding:12px 0"><span class="shim" style="width:88px;height:88px;border-radius:16px"></span><span class="stack" style="gap:8px"><span class="shim" style="height:14px;width:70%"></span><span class="shim" style="height:12px;width:45%"></span></span></div>`; })}</div>`}</div>`);
       return;
     }
+    if (!S.cat.shops.length) { prelaunch(); floatBar(); return; }
     var kinds = [["all", "All"], ["fish", "Fish"], ["meat", "Meat"], ["veg", "Vegetables"], ["grocery", "Groceries"]];
     var shops = S.cat.shops.filter(function (s) { return S.kind === "all" || s.kind === S.kind; });
     var q = S.q.trim().toLowerCase(), hits = [];
@@ -150,6 +151,29 @@
     var input = document.getElementById("q");
     input.oninput = function () { S.q = input.value; var pos = input.selectionStart; home(); var n = document.getElementById("q"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } };
     floatBar();
+  }
+
+  // Before launch the live site has no shops yet. The app says so and sends people to the waiting list; once shops
+  // are added on /admin/market the normal home appears by itself, in the app people have already installed.
+  function prelaunch() {
+    FK.put($view, h`
+      <header style="flex:0 0 auto;padding:calc(14px + var(--safe-t)) 16px 24px;background:var(--green);color:#fff;border-radius:0 0 24px 24px">
+        <div class="between"><span style="font:800 22px/1 var(--display);letter-spacing:-.03em">Fresco<span style="color:#A8E63D">Kart</span></span>
+          <img src="/img/symbol-white.svg" alt="" width="34" height="32"></div>
+        <h1 style="margin:22px 0 8px;font:800 30px/1.08 var(--display);letter-spacing:-.03em">Your nearby shops, in your phone.</h1>
+        <p class="t14" style="margin:0;color:#D9F2DD;font-weight:500">Fish, meat, vegetables and groceries from the shops you trust. Many shops, one order, one delivery.</p>
+      </header>
+      <div class="scroll white" style="padding-bottom:110px">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;margin-top:18px;border:1px solid var(--line, #E3E7E4)">
+          <span class="pill o" style="align-self:flex-start">Coming soon</span>
+          <b class="h3">We're signing up shops, place by place.</b>
+          <span class="t13 muted">Join the list for your area. When enough homes join, we start there and tell you first on WhatsApp.</span>
+          <a class="btn orange" href="/join/?src=app-prelaunch" style="margin-top:4px">Join the list for your area</a>
+        </div>
+        ${FK.install.card({ key: "fkm-install", icon: "/app/icon-192.png", title: "Keep FrescoKart on your phone", text: "Add it to your home screen now. It opens in one tap, and your shops appear here the day we start.", days: 14 })}
+        <div class="note s" style="margin-top:20px">${icon("scooter", 20)}<span>One rider picks up from each shop and brings it all to your door, together.</span></div>
+        <p class="t13 muted" style="margin:18px 16px 0;text-align:center">Own a shop or want to deliver? <a href="/join/?role=shop&amp;src=app-prelaunch" style="color:var(--green);font-weight:700">Shops</a> · <a href="/join/?role=rider&amp;src=app-prelaunch" style="color:var(--green);font-weight:700">Riders</a></p>
+      </div>`);
   }
 
   function shopScreen(id) {
@@ -412,7 +436,7 @@
 
   function areaSheet() {
     if (!S.cat) return;
-    FK.sheet(h`<h2 class="h2" id="ar-l">Where should we deliver?</h2><p class="t13 muted" style="margin:4px 0 12px">The pilot covers these areas in Kochi.</p>
+    FK.sheet(h`<h2 class="h2" id="ar-l">Where should we deliver?</h2><p class="t13 muted" style="margin:4px 0 12px">We deliver in these areas for now.</p>
       <div role="radiogroup" aria-labelledby="ar-l" style="display:flex;flex-direction:column;gap:8px">${S.cat.areas.map(function (a) { return h`<button class="tile-opt" role="radio" aria-checked="${a === S.area}" data-area="${a}" style="justify-content:flex-start;padding:0 16px">${a}</button>`; })}</div>`);
     document.getElementById("layer").querySelectorAll("[data-area]").forEach(function (b) {
       b.onclick = function () { keepForm(); S.area = b.dataset.area; FK.save("fkm-area", S.area); FK.closeSheet(); render(); };
@@ -459,7 +483,7 @@
   }
   window.addEventListener("hashchange", function () { render(); var sc = $view.querySelector(".scroll"); if (sc) sc.scrollTop = 0; });
   FK.watchNet();
-  FK.registerSW("/market/sw.js", "/market/");
+  FK.registerSW("/app/sw.js", "/app/");
   FK.install.onChange = function () { var a = document.activeElement; if (!/checkout/.test(location.hash) && !(a && a.tagName === "INPUT")) render(); };
   render();
   loadCatalog().then(render);

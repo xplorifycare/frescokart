@@ -1,7 +1,10 @@
-/* FrescoKart app service worker: opens the app with no signal, keeps photos on the phone, never stores orders.
-   App code is fetched from the network first, so a new version shows on the next open. Change VERSION to clear old caches. */
-var VERSION = "fk-app-1";
-var SHELL = ["/app/", "/app/app.css", "/app/app.js", "/app/menu.js", "/app/manifest.webmanifest", "/app/icon-192.png", "/img/symbol-colour.svg"];
+/* FrescoKart customer app service worker: opens the app with no signal and keeps photos on the phone; orders, prices
+   and logins always come live from the server. App code is fetched from the network first, so a new version shows
+   on the next open. Change VERSION to clear this app's old caches; caches of the other FrescoKart apps are left alone. */
+var BASE = "/app/";
+var PREFIX = "fk-app-";  // the earlier kit app at /app/ used fk-app-1: this clears it
+var VERSION = PREFIX + "2";
+var SHELL = [BASE, BASE + "market.js", BASE + "manifest.webmanifest", "/app/icon-192.png", "/ui/fk.css", "/ui/fk.js", "/img/symbol-white.svg"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -9,7 +12,7 @@ self.addEventListener("install", function (e) {
 
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k.indexOf("fk-app-") === 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));  // only this app's old caches; the shop, rider and market apps keep theirs
+    return Promise.all(keys.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -33,9 +36,9 @@ function cacheFirst(req) {
 
 self.addEventListener("fetch", function (e) {
   var req = e.request, url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;  // fonts and WhatsApp go straight to the network
-  if (url.pathname.indexOf("/api/") === 0 || url.pathname.indexOf("/admin") === 0) return;  // orders and status are always live
-  if (req.mode === "navigate") { e.respondWith(networkFirst(req, "/app/")); return; }
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;  // fonts, maps and calls go straight to the network
+  if (url.pathname.indexOf("/api/") === 0 || url.pathname.indexOf("/admin") === 0) return;  // orders, prices and logins are always live
+  if (req.mode === "navigate") { e.respondWith(networkFirst(req, BASE)); return; }
   if (url.pathname.indexOf("/img/") === 0) { e.respondWith(cacheFirst(req)); return; }
-  if (url.pathname.indexOf("/app/") === 0) { e.respondWith(networkFirst(req)); return; }
+  if (url.pathname.indexOf(BASE) === 0 || url.pathname.indexOf("/ui/") === 0) { e.respondWith(networkFirst(req)); return; }
 });

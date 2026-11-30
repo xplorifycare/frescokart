@@ -220,7 +220,23 @@
   }
 
   /* ---------- router ---------- */
-  var routes = [
+  // Kit ordering is paused while FrescoKart starts as a marketplace of nearby shops; kits come back later (2026-11-29).
+  // Past orders and their tracking still work. Set PAUSED to false to sell kits again.
+  var PAUSED = true;
+  function pausedPage() {
+    var h = '<div class="screen grey">' + tabHead("FrescoKart") + '<div class="scroll">' +
+      '<div class="empty" style="padding-top:48px"><span class="ic">' + ic("fish", 30, 1.8) + "</span>" +
+      "<b>Kit orders are paused for now</b>" +
+      "<p>FrescoKart is starting as your nearby shops in your phone: fish, meat, vegetables and groceries from shops you trust, in one order and one delivery. Our ready-to-cook kits come back later, right here.</p>" +
+      '<a class="cta" href="/join/?src=app-paused" style="width:auto;padding:0 24px">Join the list for your area</a>' +
+      '<a href="' + waLink("Hi FrescoKart! I have a question about my kit order.") + '" target="_blank" rel="noopener" style="font:700 14px/1.4 var(--body)">Question about an order? WhatsApp us</a>' +
+      "</div></div></div>";
+    return { html: h, title: "Kits are paused" };
+  }
+  var routes = PAUSED ? [
+    [/^\/order\/(\d+)$/, trackPage], [/^\/orders$/, ordersPage, "orders"], [/^\/account$/, accountPage, "account"], [/^\/profile$/, profilePage],
+    [/^\/?$/, pausedPage, "home"]
+  ] : [
     [/^\/?$/, home, "home"], [/^\/kit\/([\w-]+)$/, kitPage], [/^\/fish$/, fishList], [/^\/fish\/([\w-]+)$/, fishPage],
     [/^\/search$/, searchPage], [/^\/basket$/, basketPage], [/^\/checkout$/, checkoutPage], [/^\/area$/, areaPage],
     [/^\/order\/(\d+)$/, trackPage], [/^\/orders$/, ordersPage, "orders"], [/^\/kitchen$/, kitchenPage, "kitchen"],
@@ -840,7 +856,7 @@
     h += '<section class="group">' + row("#/area", "pin", "Delivery area", esc(profile.area && profile.area !== ELSE ? profile.area : "Not chosen yet")) + row("#/orders", "orders", "Your orders", orders.length ? orders.length + " on this phone" : "None yet") + row("#/kitchen", "pot", "Kitchen", "Cook along with timers") + "</section>";
     h += '<section class="group">' + row(waLink("Hi FrescoKart! I need help."), "wa", "Help on WhatsApp", "+91 81578 63503", true) + row("/privacy.html", "shield", "Privacy notice", "", true) +
       (canInstall() ? '<button class="row" type="button" data-act="install" style="width:100%;text-align:left"><span class="tile">' + ic("download", 20, 1.9) + '</span><span class="t"><b>Add to home screen</b><span>Opens in one tap, like an app</span></span><span class="chev">' + ic("chev", 20, 2) + "</span></button>" : "") + "</section>";
-    h += '<footer class="foot"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span class="brand">Fresco<span>Kart</span></span><p>Fresh fish kits, live in Kochi.</p><span class="mono">VERSION ' + VERSION + "</span></footer></div></div>";
+    h += '<footer class="foot"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span class="brand">Fresco<span>Kart</span></span><p>' + (PAUSED ? "Nearby shops, coming soon." : "Fresh fish kits, live in Kochi.") + '</p><span class="mono">VERSION ' + VERSION + "</span></footer></div></div>";
     return { html: h, title: "Account" };
   }
   function profilePage() {

@@ -10,8 +10,8 @@
       "permanent": false
     },
     {
-      "source": "/market",
-      "destination": "/market/",
+      "source": "/join",
+      "destination": "/join/",
       "permanent": false
     },
     {
@@ -22,6 +22,16 @@
     {
       "source": "/rider",
       "destination": "/rider/",
+      "permanent": false
+    },
+    {
+      "source": "/market",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/market/:path*",
+      "destination": "/app/",
       "permanent": false
     }
   ],
@@ -41,6 +51,22 @@
     {
       "source": "/api/area-votes",
       "destination": "/api/area_votes"
+    },
+    {
+      "source": "/api/d/:route*",
+      "destination": "/api/demand?route=:route*"
+    },
+    {
+      "source": "/join/:slug([a-z0-9-]+)",
+      "destination": "/join/index.html"
+    },
+    {
+      "source": "/admin/leads",
+      "destination": "/api/admin_leads"
+    },
+    {
+      "source": "/admin/leads/:route*",
+      "destination": "/api/admin_leads?route=:route*"
     },
     {
       "source": "/admin",
@@ -114,11 +140,11 @@
       ]
     },
     {
-      "source": "/market/(.*)",
+      "source": "/join/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         },
         {
           "key": "Cache-Control",
@@ -160,6 +186,12 @@
           "value": "public, max-age=0, must-revalidate"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/d/cron/daily",
+      "schedule": "30 15 * * *"
     }
   ]
 }

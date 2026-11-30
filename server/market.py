@@ -868,6 +868,10 @@ PIN_HELP = "The PIN must be 4 to 6 digits, numbers only."
 def admin_api(core, d):
     action = d.get("action")
     now = core.now_iso()
+    if action == "demo_add" and core.ON_VERCEL and os.environ.get("FK_M_DEMO") != "1":
+        # on the live site the customer app at /app/ would show the demo shops to real people
+        return bad("demo", "Demo shops are for testing on your own computer: on the live site real customers would see them. "
+                           "To allow them anyway, add the setting FK_M_DEMO=1 in Vercel.")
     with closing(core.db()) as c:
         if action == "add_shop":
             name, kind, area = core.clean(d.get("name"), 80), d.get("kind"), core.clean(d.get("area"), 40)

@@ -1,20 +1,23 @@
 # FrescoKart
 
-Landing page and order server for FrescoKart, a Kochi service that sells ready-to-cook Kerala fish kits: the fish cut for the dish, cut vegetables and measured masalas in one chilled pack.
+Website and server for FrescoKart, a marketplace of nearby shops in Kerala: fish, meat, vegetables and groceries from the shops people already trust, in one order and one delivery.
 
-Visitors pick a kit, build a basket and place an order, delivered in about 45 minutes. Orders, "tell me when you reach my area" sign-ups and area taps are saved on a server, and you read them on a password-protected admin page that also shows demand by area and by ad campaign.
+Before launch, the home page explains the idea and every button leads to the waiting list at `/join/`, where customers, shop owners and riders sign up by area. The earlier ready-to-cook fish kit service (Kochi) is paused and comes back later: its page is kept as `frescokart-landing.html` and the kit app at `/app/` shows a "paused" screen. Sign-ups and orders are saved on a server and read on password-protected admin pages.
 
 ## What is in this repository
 
 | Path | What it is |
 | --- | --- |
-| `web/` | The site visitors see: `index.html` (generated), `privacy.html` and `img/`. |
-| `web/app/` | The customer app at `/app/`: browse, basket, checkout, live order status, cook-along mode. Installable on a phone from the browser. `menu.js` is generated. |
-| `frescokart-landing.html` | The source of the home page. Edit this one. |
-| `build_site.py` | Turns `frescokart-landing.html` into `web/index.html`. |
+| `web/` | The site visitors see: the home page (`index.html`, `home.css`, `home.js`, written by hand, English and Malayalam), `privacy.html` and `img/`. |
+| `web/join/` | The waiting list at `/join/` for the pre-launch demand test: customers, shop owners and riders sign up by area. |
+| `web/app/` | The customer app at `/app/` (shops marketplace): shops near you, one basket from several shops, pay on delivery, live order. Installable from the browser. Before any shop is added it shows a "coming soon" screen with the join list. |
+| `kits-app/` | The earlier ready-to-cook kit app, parked here (not served) for when kits come back. `menu.js` is generated. |
+| `frescokart-landing.html` | The earlier kit page, kept (unpublished) for when kits come back. Its script holds the kit menu. |
+| `build_site.py` | Copies the kit menu from `frescokart-landing.html` into `kits-app/menu.js`. It no longer touches the home page. |
 | `server/app.py` | The server: orders, sign-ups, area votes, admin page and CSV downloads. SQLite when you run it yourself, Postgres on Vercel. |
+| `server/demand.py`, `server/demand_admin.py` | The waiting list behind `/join/` and its live dashboard at `/admin/leads`. |
 | `api/` | The Vercel functions. Each file is a few lines that point Vercel at `server/app.py`. |
-| `server/market.py`, `web/market/`, `web/partner/`, `web/rider/`, `web/ui/` | The shops marketplace pilot: the customer, shop and rider apps and their server code. See below. |
+| `server/market.py`, `web/app/`, `web/partner/`, `web/rider/`, `web/ui/` | The shops marketplace pilot: the customer, shop and rider apps and their server code. See below. |
 | `vercel.json`, `requirements.txt`, `.python-version` | Vercel settings. |
 
 ## Run it on your computer
@@ -22,7 +25,6 @@ Visitors pick a kit, build a basket and place an order, delivered in about 45 mi
 Needs Python 3.9 or newer and nothing else.
 
 ```
-python build_site.py
 python server/app.py
 ```
 
@@ -47,33 +49,53 @@ Use the production address for ads and sharing. Preview deployments can sit behi
 
 ## The app
 
-The app lives at `/app/` on the same address as the site (for example `https://your-domain/app/`). It sends orders to the same server, so they show on the admin page like any other order.
+`/app/` is the customer app of the shops marketplace (see "Shops marketplace" below). People install it from the browser: on Android, Chrome offers "Install app" and the app shows a one-tap card; on iPhone, Safari's Share menu has "Add to Home Screen" and the app's card shows the steps.
 
-- **Menu and prices** come from the website. Change them in `frescokart-landing.html`, then run `python build_site.py`, which also rewrites `web/app/menu.js`.
-- **Live status.** When you change an order's status on the admin page (confirmed, preparing, out for delivery, delivered, cancelled), the customer's order screen shows it within about 30 seconds. Each order gets a private key, so only the phone that placed it can follow it.
-- **Install.** On Android, Chrome offers "Install app" (also in the app's Account tab). On iPhone, Safari's Share menu has "Add to Home Screen".
-- **Saved on the phone.** The basket, the customer's details and their order list stay in that phone's browser. There is no login yet.
+Before any shop is added on `/admin/market`, the app's home says FrescoKart is coming soon and sends people to the waiting list, so an app installed now shows the shops by itself on the day they are added. Its orders, basket and details stay in that phone's browser; there is no login yet.
+
+The earlier kit app (kits, fish, cook-along mode) is parked in `kits-app/`. To bring it back, move it under `web/` at its own address and set `PAUSED` to `false` in its `app.js`.
+
+## The waiting list (demand test)
+
+`/join/` collects interest before launch from all of Kerala, in English and Malayalam. A visitor picks who they are (customer, shop owner, rider), types their PIN code (or picks district, then place) and leaves a WhatsApp number. That is all that is required. Places that share a PIN code count together as one area. Visitors then see their place in that area and the area's rank in Kerala, get a personal share link, a button for the area's WhatsApp group, and a few optional questions: what they buy, **which nearby shops they buy from**, their flat or street, and whether they would order in the first week.
+
+`/admin/leads` (same password as `/admin`) refreshes by itself every 20 seconds and shows:
+
+- sign-ups today and in total, the top PIN areas against their targets, every district, and whether an area is ready (homes, shops and riders all reached)
+- which poster, place or ad brought people (visits, sign-ups, conversion)
+- the shops customers asked for, ranked, and whether that shop has signed up yet. Walk in with "27 of your customers asked for you".
+- the people who brought the most neighbours, and the areas people typed in themselves
+- everyone, with a one-tap WhatsApp welcome message in their language, a status (new, welcomed, in group, pre-booked…), a note and delete
+- tools: tracked links with QR codes, add someone by hand, import a Meta lead-form CSV, edit areas, targets and WhatsApp group links, and Telegram alerts
+
+**Town links and tracked links.** `/join/thrissur` opens the page with a district picked, `/join/kakkanad` or `/join/682030` with a PIN area picked. The link tool on `/admin/leads` builds these with a source name for each poster, place and ad, for example `/join/kakkanad?src=poster-kakkanad-infopark&lang=ml`. Add `&role=shop` or `&role=rider` for shop and rider posters. On day 10, use the **Week-1 ask** button next to each customer on `/admin/leads`: it opens WhatsApp with a personal link that takes them straight to "Would you order in our first week?" on their own page. For a broadcast, ask them to reply YES and set their status to "Pre-booked" yourself.
+
+**Phone alerts (Telegram).** Create a bot with @BotFather, add its token as `FK_TG_TOKEN` in Vercel and redeploy, press Start in the bot, then press "Find my chat" on `/admin/leads`. Every sign-up then reaches your phone, and Vercel Cron sends a summary each evening around 9 PM IST (`crons` in `vercel.json`). Set `CRON_SECRET` in Vercel so nobody else can trigger it.
+
+**Share preview.** WhatsApp shows `web/join/og.png` when someone shares the link.
+
+**Kerala places.** `web/join/data/places.json` and `server/kerala_places.py` come from the Department of Posts PIN directory on data.gov.in (5,057 post offices, 1,427 PIN areas). Run `python build_places.py` to refresh them; it takes 15 minutes or more because the site only gives 10 rows per request. Place names use postal spellings (Edapally, Calicut); the page's search ignores doubled letters, so "edappally" still finds Edapally.
 
 ## Shops marketplace pilot
 
-A second ordering system, separate from the kit orders above: customers order fresh food from shops near them, a shop packs and weighs it, and one rider collects from every shop and delivers. Its tables all start with `m_`, so the kit orders are untouched.
+The marketplace, separate from the kit orders: customers order fresh food from shops near them, a shop packs and weighs it, and one rider collects from every shop and delivers. Its tables all start with `m_`, so the kit orders are untouched.
 
 | Address | Who uses it |
 | --- | --- |
-| `/market/` | Customers. Shops, search, one basket from several shops, checkout with pay-on-delivery (cash or UPI to the rider), live order with a delivery code. |
+| `/app/` | Customers. Shops, search, one basket from several shops, checkout with pay-on-delivery (cash or UPI to the rider), live order with a delivery code. |
 | `/partner/` | Shop owners. Log in with the shop's mobile number and PIN. New orders ring and fill the screen; the shop picks a ready time, packs and weighs, and hands over to the rider who shows the pickup PIN. Daily prices and stock, and today's sales. |
 | `/rider/` | Riders. Log in with mobile and PIN, go online, accept an order, pick up from each shop, collect the money and finish with the customer's 4-digit code. |
-| `/admin/market` | You, with the admin password. Add shops (with starter items) and riders, give PINs, follow every order, set or change the rider, cancel. Also adds and removes demo shops for testing. |
+| `/admin/market` | You, with the admin password. Add shops (with starter items) and riders, give PINs, follow every order, set or change the rider, cancel. Also adds and removes demo shops for testing (only on your own computer: on Vercel the demo button is blocked unless `FK_M_DEMO=1`, because real customers would see the demo shops). |
 
 How an order moves: placed, then each shop accepts (or turns it down; the rest of the order carries on), packs and marks it ready, a rider claims it and picks up from every shop, and it is delivered when the rider enters the customer's code. Customers pay for what each shop actually packed, so a lighter fish costs less. Everything is rounded to whole rupees.
 
-To try it, open `/admin/market`, press **Add demo shops and rider** (PIN 1234, mobiles 90000 00001 to 90000 00004 for shops and 90000 00009 for the rider), place an order at `/market/`, then use `/partner/` and `/rider/`. Remove the demo data before real customers arrive.
+To try it, open `/admin/market`, press **Add demo shops and rider** (PIN 1234, mobiles 90000 00001 to 90000 00004 for shops and 90000 00009 for the rider), place an order at `/app/`, then use `/partner/` and `/rider/`. Remove the demo data before real customers arrive.
 
 Limits of this pilot: no online payment yet, no maps or distance (riders get map links), riders take one order at a time, orders are checked every 8 seconds rather than pushed, and the shop's ring only plays while the app is open on screen. The fees and pay are examples; set the real ones with the settings below.
 
 ## Change the page
 
-Edit `frescokart-landing.html`, run `python build_site.py`, and commit the changed files. The business WhatsApp number is the `WA` value near the top of the page script, and it is also written in `web/privacy.html`.
+Edit `web/index.html`, `web/home.css` and `web/home.js` directly, then commit. Every piece of text is in `home.js` in English and Malayalam (the `data-t` keys in the page). Every button goes to `/join/` with a source tag (`home-hero`, `home-shop`, …), so the sign-ups dashboard shows which button brought people; a link to the home page with its own `?src=` keeps that tag instead. The business WhatsApp number is in the footer, and it is also written in `web/privacy.html`.
 
 ## Settings
 
@@ -85,6 +107,11 @@ Edit `frescokart-landing.html`, run `python build_site.py`, and commit the chang
 | `FK_SECRET` | Secret behind the daily visitor code. If empty, one is made and kept in the database. |
 | `FK_LIMIT_ORDERS`, `FK_LIMIT_LEADS`, `FK_LIMIT_VOTES` | Requests allowed per visitor per hour. Defaults 8, 10 and 60. |
 | `FK_LIMIT_STATUS` | Order-status checks per visitor per hour, from the app. Default 300. |
+| `FK_TG_TOKEN` | Telegram bot token for sign-up alerts and the evening summary. |
+| `FK_TG_CHAT` | Optional. The chat that gets the alerts; the admin page can find it for you instead. |
+| `CRON_SECRET` | Optional. Vercel sends it with the daily summary call, so nobody else can trigger it. |
+| `FK_D_LIMIT_JOIN` | Waiting-list sign-ups allowed per visitor per hour. Default 12. |
+
 | `FK_M_AREAS` | Pilot delivery areas, separated by commas. Default `Edappally,Palarivattom,Kaloor`. |
 | `FK_M_DELIVERY_FEE`, `FK_M_EXTRA_SHOP_FEE`, `FK_M_FREE_OVER` | Delivery fee for one shop, extra for each more shop, and the basket value that makes delivery free. Defaults 30, 10 and 1599 (examples). |
 | `FK_M_SHOP_FEE_PCT` | FrescoKart's share of a new shop's sales. Default 10 (example; each shop can have its own on the admin page). |

@@ -1,0 +1,234 @@
+/* FrescoKart home page. Same tokens as /join/ and the app: green #006B48, action orange #C8380A, Bricolage Grotesque
+   for headlines, Plus Jakarta Sans for text, IBM Plex Mono for codes and the harbour board, white cards on #F3F5F4,
+   16px gutters. Phone first; wider layouts from 720px and 960px. */
+:root{
+  --green:#006B48;--green-d:#0B3D2C;--green-t:#E6F5EC;--mint:#EAF3EC;--lime:#A8E63D;--orange:#C8380A;--orange-d:#A82E06;--sea:#0A5C8C;
+  --ink:#0E1F17;--ink2:#2B3830;--muted:#56645C;--line:#E3E7E4;--line2:#C9D3CC;--surface:#F3F5F4;--cream:#F9F6EA;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;--ml:'Noto Sans Malayalam','Plus Jakarta Sans',sans-serif;
+  --shadow:0 1px 2px rgba(14,31,23,.06),0 10px 30px rgba(14,31,23,.08);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip;scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:500 15px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+body.is-ml{font-family:var(--ml)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:var(--green);-webkit-tap-highlight-color:transparent}
+img{display:block;max-width:100%;height:auto}  /* height:auto so aspect-ratio wins over the width/height attributes */
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+[hidden]{display:none!important}
+.mono{font-family:var(--mono);font-weight:600;letter-spacing:.06em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.wrap.narrow{max-width:720px}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;min-height:60px}
+.brand{display:flex;align-items:center;gap:9px;white-space:nowrap;flex:none;color:var(--green);text-decoration:none;font:800 22px/1 var(--display);letter-spacing:-.04em}
+.brand .k{color:var(--orange)}
+.brand.small{font-size:18px;justify-content:center}
+.top-end{display:flex;align-items:center;gap:10px}
+.top-join{display:none;height:38px;padding:0 14px;border-radius:999px;background:var(--orange);color:#fff;text-decoration:none;font:700 14px/38px var(--body);white-space:nowrap}
+body.is-ml .top-join{font-family:var(--ml)}
+.lang{display:flex;border:1.5px solid var(--line);border-radius:999px;padding:3px;background:#fff}
+.lang button{border:0;background:none;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;min-height:34px;color:var(--muted)}
+.lang button[lang=ml]{font-family:var(--ml)}
+.lang button[aria-pressed=true]{background:var(--green);color:#fff}
+
+/* the harbour board: the brand's signature strip */
+.board{display:flex;align-items:center;gap:12px;background:var(--green-d);color:#fff;height:36px;padding:0 0 0 16px;overflow:hidden}
+.board-tag{flex:none;display:flex;align-items:center;gap:7px;font:600 11px/1 var(--mono);letter-spacing:.1em;color:var(--lime)}
+body.is-ml .board-tag{font:700 12px/1 var(--ml);letter-spacing:0}
+.board-tag i{width:7px;height:7px;border-radius:50%;background:var(--lime)}
+.board-roll{flex:1;min-width:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.track{display:flex;width:max-content;animation:roll 46s linear infinite;font:600 12px/1 var(--mono);letter-spacing:.1em;color:rgba(255,255,255,.88);white-space:nowrap}
+@keyframes roll{to{transform:translateX(-50%)}}
+
+/* hero in the poster theme: cream with Kerala line-art (the picture's own background colour, so they meet seamlessly).
+   Phones: the words, then the tall picture. 720px+: the wide picture under the words. 960px+: the words on its empty left. */
+.hero{position:relative;display:flex;flex-direction:column;background:var(--cream);overflow:hidden}
+.hero-txt{order:-1;position:relative;z-index:2;color:var(--ink);padding:28px 16px 4px;width:100%;max-width:1180px;margin:0 auto}
+.hero-pic img{width:100%;height:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:6px 12px 6px 10px;border-radius:999px;background:rgba(0,107,72,.09);color:var(--green-d);font-size:13px;font-weight:700}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(168,230,61,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px rgba(168,230,61,0)}100%{box-shadow:0 0 0 0 rgba(168,230,61,0)}}
+h1{font:800 38px/1.02 var(--display);letter-spacing:-.04em;margin:0 0 12px;text-wrap:balance;max-width:12ch;color:var(--green-d)}
+body.is-ml h1{font:800 29px/1.3 var(--ml);letter-spacing:0;max-width:16ch}
+.lede{margin:0 0 20px;color:var(--ink2);font-size:16px;max-width:34em}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:0 20px;border-radius:14px;background:var(--orange);color:#fff;text-decoration:none;
+  font:800 17px/1.2 var(--body);letter-spacing:-.01em;text-align:center;box-shadow:0 6px 16px rgba(200,56,10,.28);transition:transform .12s,background-color .15s}
+body.is-ml .cta{font:700 16px/1.3 var(--ml)}
+.cta:hover{background:var(--orange-d)}
+.cta:active{transform:scale(.98)}
+.cta .arr{font-size:20px;line-height:1}
+.trust{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0;margin:14px 0 0;color:var(--muted);font-size:13px;font-weight:600}
+.trust li::before{content:"✓";color:var(--green);font-weight:800;margin-right:5px}
+
+/* sections */
+.sec{padding:44px 0}
+.sec.tint{background:var(--surface)}
+h2{font:800 28px/1.1 var(--display);letter-spacing:-.03em;margin:0 0 10px;text-wrap:balance}
+body.is-ml h2{font:800 22px/1.4 var(--ml);letter-spacing:0}
+.sub{margin:0 0 22px;color:var(--muted);font-size:15.5px;max-width:40em}
+.hint{margin:4px 0 0;color:var(--muted);font-size:14px}
+
+/* many shops, one delivery */
+.shops{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shops li{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:4/3;background:var(--surface)}
+.shops img{width:100%;height:100%;object-fit:cover}
+.shops li::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,24,16,0) 45%,rgba(6,24,16,.75))}
+.shops span{position:absolute;left:12px;right:10px;bottom:10px;z-index:1;color:#fff;font:700 15px/1.25 var(--body)}
+body.is-ml .shops span{font:700 14px/1.35 var(--ml)}
+.join-line{display:flex;justify-content:center;height:34px}
+.join-line i{width:2px;height:100%;background:repeating-linear-gradient(180deg,var(--green) 0 6px,transparent 6px 11px)}
+.one{display:grid;grid-template-columns:minmax(0,1fr);border-radius:18px;overflow:hidden;background:var(--green-d);color:#fff;box-shadow:var(--shadow)}
+.one img{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 55%}
+.one-txt{display:flex;flex-direction:column;gap:6px;padding:18px 18px 20px}
+.one-n{font-size:11px;color:var(--lime);letter-spacing:.12em}
+body.is-ml .one-n{font:700 12px/1.3 var(--ml);letter-spacing:0}
+.one-txt b{font:800 22px/1.2 var(--display);letter-spacing:-.02em}
+body.is-ml .one-txt b{font:800 19px/1.4 var(--ml);letter-spacing:0}
+.one-txt p{margin:0;color:rgba(255,255,255,.85)}
+
+/* how it works */
+.how{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:12px}
+.how li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center;background:#fff;border-radius:16px;padding:10px;box-shadow:0 1px 2px rgba(14,31,23,.05)}
+.how li img{width:112px;height:84px;object-fit:cover;border-radius:12px}
+.how .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--green);color:var(--green);font:700 11.5px/1 var(--mono);margin-bottom:6px}
+.how b{display:block;font-size:15.5px;line-height:1.3}
+.how p{margin:3px 0 0;color:var(--muted);font-size:13.5px;line-height:1.4}
+
+/* cards and buttons */
+.card{background:#fff;border-radius:20px;box-shadow:var(--shadow)}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 18px;border-radius:14px;font:800 15.5px/1.2 var(--body);text-decoration:none;text-align:center}
+body.is-ml .btn{font:700 15px/1.3 var(--ml)}
+.btn.outline{border:1.5px solid var(--green);color:var(--green);background:#fff;margin-top:16px}
+.btn.green{background:var(--green);color:#fff}
+
+/* the race */
+.race{padding:20px 16px}
+.race-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.race h2{font-size:22px;margin:0}
+body.is-ml .race h2{font-size:19px}
+.live-tag{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.1em;color:var(--orange);background:#FCEDE6;padding:5px 9px;border-radius:999px}
+.live-tag i{width:6px;height:6px;border-radius:50%;background:var(--orange);animation:blink 1.4s ease infinite}
+@keyframes blink{50%{opacity:.25}}
+.racelist{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:4px}
+.racelist li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 8px;border-radius:12px}
+.racelist .rk{grid-row:span 2;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--surface);font:700 12.5px/1 var(--mono);color:var(--muted)}
+.racelist li:nth-child(1) .rk{background:var(--orange);color:#fff}
+.racelist li:nth-child(2) .rk,.racelist li:nth-child(3) .rk{background:#FCEDE6;color:var(--orange)}
+.racelist .nm{min-width:0;font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.racelist .nm small{font-weight:500;color:var(--muted);font-size:12.5px}
+.racelist .ct{font:600 12.5px/1 var(--mono);color:var(--muted);text-align:right}
+.bar{display:block;height:6px;border-radius:99px;background:#E4EAE6;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--green);transition:width .6s ease}
+.racelist .bar{grid-column:2 / span 2}
+.race-empty{margin:16px 0 0;padding:16px;border-radius:14px;background:var(--surface);color:var(--ink2);font-weight:600;text-align:center}
+
+/* shop owners and riders */
+.duo{display:grid;gap:14px;margin-top:18px}
+.side{overflow:hidden;display:flex;flex-direction:column}
+.side img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.side-txt{display:flex;flex-direction:column;gap:6px;padding:16px 16px 18px;flex:1}
+.side-txt b{font:800 20px/1.2 var(--display);letter-spacing:-.02em}
+body.is-ml .side-txt b{font:800 18px/1.4 var(--ml);letter-spacing:0}
+.side-txt p{margin:0 0 10px;color:var(--muted)}
+.side-txt .btn{margin-top:auto}
+
+/* coming later: one mint colour for everything that is not here yet */
+.later{list-style:none;margin:0;padding:4px 16px 8px;scroll-padding:0 16px;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.later::-webkit-scrollbar{display:none}
+.later li{flex:0 0 72%;max-width:280px;scroll-snap-align:start;background:var(--mint);border-radius:16px;padding:10px 10px 14px;display:flex;flex-direction:column;gap:8px}
+.later img{width:100%;aspect-ratio:704/400;object-fit:contain;border-radius:10px;background:#fff;mix-blend-mode:multiply}
+.later b{font-size:15px;line-height:1.3;padding:0 4px}
+.later span{align-self:flex-start;margin:0 4px;padding:3px 9px;border-radius:999px;background:#fff;color:var(--green);font:700 11px/1.4 var(--body)}
+body.is-ml .later span{font-family:var(--ml)}
+
+/* questions */
+.faq{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.faq details{background:#fff;border-radius:14px;padding:0 16px;box-shadow:0 1px 2px rgba(14,31,23,.05)}
+.faq summary{list-style:none;cursor:pointer;padding:16px 28px 16px 0;font-weight:700;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:0;top:50%;transform:translateY(-50%);font:700 22px/1 var(--body);color:var(--green)}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:0 0 16px;color:var(--ink2)}
+
+/* the last call */
+.last{background:var(--green-d);color:#fff;padding:48px 0;text-align:center}
+.last h2{color:#fff;margin-bottom:8px}
+.last p{margin:0 auto 22px;color:rgba(255,255,255,.85);max-width:32em}
+.last .cta{max-width:420px;margin:0 auto}
+
+.foot{text-align:center;color:var(--muted);font-size:13px;padding:28px 16px 40px}
+.foot p{margin:10px 0 0}
+.foot .links a{color:var(--muted);font-weight:600}
+.made{font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+body.is-ml .made{font:600 12px/1.4 var(--ml);letter-spacing:0;text-transform:none}
+
+/* phone: the main button stays in reach once the first one scrolls away */
+.stick{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);
+  backdrop-filter:blur(8px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s ease}
+.stick.on{transform:none}
+.stick .cta{min-height:52px;box-shadow:none}
+
+@media (prefers-reduced-motion:reduce){.track,.dot,.live-tag i{animation:none}html{scroll-behavior:auto}.stick{transition:none}}
+
+/* small phones */
+@media (max-width:360px){
+  .top-in{gap:8px;padding:10px 12px}
+  .brand{font-size:19px;gap:7px}
+  .brand img{width:26px;height:auto}
+  .lang button{padding:6px 8px;font-size:12px}
+  h1{font-size:33px}
+  body.is-ml h1{font-size:26px}
+  .how li{grid-template-columns:88px minmax(0,1fr)}
+  .how li img{width:88px;height:70px}
+}
+
+@media (min-width:720px){
+  .top-join{display:inline-block}
+  .hero .cta{display:inline-flex;width:auto;padding:0 28px}
+  .hero .trust{justify-content:flex-start}
+  .hero-txt{padding-top:36px}
+  .shops{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .one{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
+  .one img{height:100%;aspect-ratio:auto;min-height:240px}
+  .one-txt{padding:28px}
+  .duo{grid-template-columns:1fr 1fr}
+  .how{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .how li{grid-template-columns:1fr;align-items:start}
+  .how li img{width:100%;height:160px}
+  .how li div{padding:4px 6px 8px}
+  .later{padding:4px max(16px,calc((100% - 1120px) / 2 + 16px)) 8px}
+  .later li{flex-basis:240px}
+  .stick{display:none}
+}
+
+@media (min-width:960px){
+  .top-in{padding:10px 24px}
+  .board{padding-left:max(24px,calc((100% - 1180px) / 2 + 24px))}
+  h1{font-size:60px}
+  body.is-ml h1{font-size:44px}
+  .lede{font-size:18px}
+  .cta{width:auto;align-self:flex-start;padding:0 28px}
+  .trust{justify-content:flex-start}
+  .sec{padding:72px 0}
+  h2{font-size:38px}
+  body.is-ml h2{font-size:30px}
+  .wrap{padding:0 24px}
+  .race{padding:28px 26px;max-width:760px;margin:0 auto}
+  .race h2{font-size:26px}
+  .last .cta{width:auto;display:inline-flex}
+}
+
+/* wide screens: the words on the picture's empty cream left side (below 1200px they would cover the shops) */
+@media (min-width:1200px){
+  .hero{display:block}  /* grows with the words (the Malayalam column is taller), never shorter than the picture band */
+  .hero-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center}
+  .hero::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:linear-gradient(90deg,var(--cream) 0%,rgba(249,246,234,.9) 28%,rgba(249,246,234,0) 50%)}  /* calms the line-art behind the words */
+  .hero-txt{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:clamp(560px,48vw,720px);padding:40px 24px}
+  .hero-txt>*{max-width:520px}
+  .hero-txt .cta{align-self:flex-start}
+}
