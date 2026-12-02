@@ -288,7 +288,8 @@ def order_detail(c, oid, viewer):
     shops = c.execute("SELECT os.*, s.name AS shop_name, s.address AS shop_address, s.phone AS shop_phone, s.area AS shop_area,"
                       " s.kind AS shop_kind FROM m_order_shops os JOIN m_shops s ON s.id=os.shop_id WHERE os.order_id=? ORDER BY os.id",
                       (oid,)).fetchall()
-    items = c.execute("SELECT * FROM m_order_items WHERE order_id=? ORDER BY id", (oid,)).fetchall()
+    items = c.execute("SELECT oi.*, i.img AS img FROM m_order_items oi LEFT JOIN m_items i ON i.id=oi.item_id"
+                      " WHERE oi.order_id=? ORDER BY oi.id", (oid,)).fetchall()
     rider = None
     if o["rider_id"]:
         r = c.execute("SELECT id, name, phone FROM m_riders WHERE id=?", (o["rider_id"],)).fetchone()
@@ -302,7 +303,7 @@ def order_detail(c, oid, viewer):
                 continue
             lines.append({"id": it["id"], "name": it["name"], "local": it["local_name"] or "", "unit": it["unit"],
                           "qty": it["qty"], "price": money(it["price"]), "cut": it["cut"] or "", "line": money(it["line"]),
-                          "packed": it["packed_qty"], "out": bool(it["is_out"])})
+                          "packed": it["packed_qty"], "out": bool(it["is_out"]), "img": it["img"] or ""})
         entry = {"shop_id": s["shop_id"], "name": s["shop_name"], "kind": s["shop_kind"], "status": s["status"],
                  "ready_mins": s["ready_mins"], "accepted_at": s["accepted_at"], "ready_at": s["ready_at"], "picked_at": s["picked_at"],
                  "subtotal": money(s["subtotal"]), "packed_total": None if s["packed_total"] is None else money(s["packed_total"]),
@@ -563,7 +564,8 @@ def shop_orders(c, shop):
                      " ORDER BY o.id DESC LIMIT 80", (shop["id"], since)).fetchall()
     out = []
     for r in rows:
-        items = c.execute("SELECT * FROM m_order_items WHERE order_id=? AND shop_id=? ORDER BY id", (r["order_id"], shop["id"])).fetchall()
+        items = c.execute("SELECT oi.*, i.img AS img FROM m_order_items oi LEFT JOIN m_items i ON i.id=oi.item_id"
+                          " WHERE oi.order_id=? AND oi.shop_id=? ORDER BY oi.id", (r["order_id"], shop["id"])).fetchall()
         rider = None
         if r["rider_id"]:
             rr = c.execute("SELECT name FROM m_riders WHERE id=?", (r["rider_id"],)).fetchone()
@@ -578,7 +580,7 @@ def shop_orders(c, shop):
                     "rider": rider, "reject_reason": r["reject_reason"] or "",
                     "items": [{"id": i["id"], "name": i["name"], "local": i["local_name"] or "", "unit": i["unit"], "qty": i["qty"],
                                "price": money(i["price"]), "cut": i["cut"] or "", "line": money(i["line"]), "packed": i["packed_qty"],
-                               "out": bool(i["is_out"])} for i in items]})
+                               "out": bool(i["is_out"]), "img": i["img"] or ""} for i in items]})
     return out
 
 
