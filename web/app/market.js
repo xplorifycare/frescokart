@@ -11,10 +11,18 @@
     basket: FK.load("fkm-basket", {}),         // {item_id: {q, cut}}
     profile: FK.load("fkm-profile", {}),       // {name, phone, address}
     orders: FK.load("fkm-orders", []),         // [{id, t, ref, code, at, total, shops, status, items: [{item_id, q, cut, name, img, unit}]}]
-    kind: "all", q: "", placing: false
+    kind: "all", q: "", placing: false,
+    aisle: { kind: "", sec: "", q: "", search: false, f: { low: false, under: false, open: false } },
+    size: {},          // {item_id: kg} picked on an aisle card before adding
+    ipick: null,       // {id, cut, q} on an item's page, kept across refreshes
+    skind: "all", sq: ""
   };
   var byId = {};
   var pollTimer = null;
+  var trail = [hashOf()];  // screens visited, so Back returns to where you came from (an aisle, a shop, an item)
+  function hashOf() { return location.hash.replace(/^#?\/?/, "#/"); }
+  function backTo(fallback) { return trail.length > 1 ? trail[trail.length - 2] : fallback; }
+  function shortName(s) { return s.name.replace(/\s*\(demo\)$/, "").split(" ").slice(0, 2).join(" "); }
   var CUTOUT = { "/img/seer.webp": "/img/seer-cut.webp" };  // fish photos that also come cut out, for the big card on Home
   var DISHES = [["/img/dish-mathi.webp", "Mathi fry", "mathi"], ["/img/dish-ayala.webp", "Ayala curry", "ayala"],
     ["/img/dish-chemmeen.webp", "Prawn roast", "prawn"], ["/img/dish-pollichathu.webp", "Pollichathu", "karimeen"],
@@ -88,12 +96,16 @@
     return stepper(it, b);
   }
   /* a product card: the photo melts into a light tile, and the add button sits in a white notch */
-  function pcard(it, shop, inShop) {
+  function pbox(it, shop, q) {
     var b = S.basket[it.id], off = !it.in_stock || !shop.open, n = names(it, shop.kind);
-    return h`<div class="pcard"><div class="pbox">
-      <button class="ph${off ? " out" : ""}" data-act="open" data-id="${it.id}" ${off ? FK.raw("disabled") : ""} aria-label="${n.main}${n.sub ? ", " + n.sub : ""}, ${FK.rs(it.price)}${FK.per(it.unit)}" style="width:100%">${picture(it, shop.kind)}</button>
+    return h`<div class="pbox">
+      <button class="ph${off ? " out" : ""}" data-act="open" data-id="${it.id}" aria-label="${n.main}${n.sub ? ", " + n.sub : ""}, ${FK.rs(it.price)}${FK.per(it.unit)}" style="width:100%">${picture(it, shop.kind)}</button>
       ${!it.in_stock ? h`<span class="flag">SOLD OUT</span>` : !shop.open ? h`<span class="flag">CLOSED</span>` : ""}
-      ${off ? "" : h`<span class="socket">${b ? stepper(it, b, "green") : h`<button class="add" data-act="add" data-id="${it.id}" aria-label="Add ${n.main}">${icon("plus", 21, ' stroke-width="2.6"')}</button>`}</span>`}</div>
+      ${off ? "" : h`<span class="socket">${b ? stepper(it, b, "green") : h`<button class="add" data-act="add" data-id="${it.id}" ${q ? FK.raw('data-q="' + q + '"') : ""} aria-label="Add ${n.main}">${icon("plus", 21, ' stroke-width="2.6"')}</button>`}</span>`}</div>`;
+  }
+  function pcard(it, shop, inShop) {
+    var b = S.basket[it.id], n = names(it, shop.kind);
+    return h`<div class="pcard">${pbox(it, shop)}
       <div class="price"><span>${FK.rs(it.price)}</span><small>${FK.per(it.unit)}</small></div>
       <div class="nm">${seaOrMeat(shop.kind) ? FK.nonveg() : ""}<span>${n.main}</span></div>
       <div class="en">${inShop ? n.sub : (n.sub ? n.sub + " · " : "") + shop.name}</div>
@@ -104,7 +116,7 @@
     var b = S.basket[it.id], n = names(it, shop.kind);
     var sub = [n.sub, showShop ? shop.name : (b && b.cut) || ""].filter(Boolean).join(" · ");
     return h`<div class="row" style="padding:10px 0">
-      <button data-act="open" data-id="${it.id}" aria-label="${n.main}" ${!it.in_stock || !shop.open ? FK.raw("disabled") : ""}>${FK.thumb(it, shop.kind)}</button>
+      <button data-act="open" data-id="${it.id}" aria-label="${n.main}">${FK.thumb(it, shop.kind)}</button>
       <span class="stack" style="gap:5px">
         <span class="h3" style="display:flex;align-items:center;gap:6px">${seaOrMeat(shop.kind) ? FK.nonveg() : ""}${n.main}</span>
         ${sub ? h`<span class="t12 muted">${sub}</span>` : ""}
@@ -122,7 +134,7 @@
   /* the basket rides along: in the nav on Home and Orders, as a dark bar on a shop's page */
   function floatBar() {
     var B = basketLines(), route = location.hash;
-    if (!B.count || !$tabs.hidden || /basket|checkout|order/.test(route)) { $float.innerHTML = ""; return; }
+    if (!B.count || !$tabs.hidden || /basket|checkout|order|item/.test(route)) { $float.innerHTML = ""; return; }
     var items = [];
     B.groups.forEach(function (g) { g.lines.forEach(function (l) { items.push(l.item); }); });
     FK.put($float, h`<a href="#/basket" class="dock tide night rise" style="--at:52px" aria-label="Basket, ${B.count} items, ${FK.rs(B.subtotal)}">${FK.swell}
@@ -134,9 +146,12 @@
     var live = S.orders.filter(function (o) { return ["delivered", "cancelled"].indexOf(o.status) < 0; }).length;
     var B = basketLines();
     $tabs.hidden = false;
-    FK.put($tabs, h`<div class="pillnav">
-        <a href="#/" ${active === "home" ? FK.raw('aria-current="page"') : ""}>${icon("home", 21)}Home</a>
-        <a href="#/orders" ${active === "orders" ? FK.raw('aria-current="page"') : ""}>${icon("receipt", 21)}Orders${live ? h`<b class="badge">${live}</b>` : ""}</a></div>
+    function link(href, ic, label, on, badge) {
+      return h`<a href="${href}" ${on ? FK.raw('aria-current="page"') : ""} aria-label="${label}${badge ? ", " + badge + " on the way" : ""}"><span class="ic">${icon(ic, 21)}${badge ? h`<b class="badge" aria-hidden="true">${badge}</b>` : ""}</span><span class="l">${label}</span></a>`;
+    }
+    FK.put($tabs, h`<div class="pillnav icons">
+        ${link("#/", "home", "Home", active === "home")}${link("#/aisle/" + (S.kind === "all" ? "fish" : S.kind), "grid", "Aisles", false)}
+        ${link("#/shops", "store", "Shops", false)}${link("#/orders", "receipt", "Orders", active === "orders", live)}</div>
       ${B.count ? h`<a class="cart" href="#/basket" aria-label="Basket, ${B.count} items, ${FK.rs(B.subtotal)}">${icon("bag", 22, ' stroke-width="2.2"')}<span>${FK.rs(B.subtotal)}</span><b>${B.count}</b></a>` : ""}`);
   }
 
@@ -227,7 +242,7 @@
     S.cat.shops.forEach(function (s) { if (s.kind === kind && s.open) s.items.forEach(function (it) { if (it.in_stock) list.push([it, s]); }); });
     if (!list.length) return "";
     var title = { fish: ["Fresh", "fish today"], meat: ["Fresh", "meat today"], veg: ["Today’s", "vegetables"], grocery: ["Kitchen", "basics"] }[kind];
-    return h`<div class="sechead"><h2><i>${title[0]}</i> ${title[1]}</h2></div>
+    return h`<div class="sechead"><h2><i>${title[0]}</i> ${title[1]}</h2><a class="link" href="#/aisle/${kind}">See all${icon("next", 16)}</a></div>
       <div class="prail">${list.slice(0, 12).map(function (x) { return pcard(x[0], x[1]); })}</div>`;
   }
   function shopCard(s) {
@@ -264,7 +279,7 @@
         : h`${board()}${hero()}
           ${FK.install.card({ key: "fkm-install", icon: "/app/icon-192.png", title: "Get the FrescoKart app", text: "Add it to your home screen. Free, opens in one tap.", days: 14 })}
           ${reorderCard()}${dishes()}${freshRail()}
-          <div class="sechead"><h2><i>Shops you</i> know</h2><span class="t12 muted">${shops.filter(function (s) { return s.open; }).length} open now</span></div>
+          <div class="sechead"><h2><i>Shops you</i> know</h2><a class="link" href="#/shops">${shops.filter(function (s) { return s.open; }).length} open now${icon("next", 16)}</a></div>
           ${shops.length ? shops.map(shopCard) : h`<div class="empty"><span class="ring">${icon("store", 30)}</span><b class="h3">No shops here yet</b><span class="t13 muted">Shops in ${S.area} are joining. Check back soon.</span></div>`}
           <div class="outro"><b>Weighed fair,<br><i>brought home.</i></b><span>${icon("scale", 18, ' style="color:var(--green)"')}Fish is weighed before cleaning. You pay for what the shop weighs and packs.</span></div>`}
       </div>`);
@@ -303,7 +318,7 @@
     if (!s) { location.hash = "#/"; return; }
     var sections = [];
     s.items.forEach(function (it) { var sec = it.section || "More"; if (sections.indexOf(sec) < 0) sections.push(sec); });
-    FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/" aria-label="Back">${icon("back", 22)}</a>
+    FK.put($view, h`<div class="bar"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
       <h1>${s.name}<small>${FK.kindName[s.kind]} · ${s.area}${s.min_order ? " · min. order " + FK.rs(s.min_order) : ""}</small></h1></div>
       <div class="scroll under" id="shop-scroll">
         ${sections.length > 1 ? h`<div class="rail" style="padding-top:6px">${sections.map(function (sec, i) { return h`<button class="chip" aria-pressed="${i === 0}" data-act="jump" data-sec="${i}">${sec}</button>`; })}</div>` : ""}
@@ -317,11 +332,12 @@
   }
 
   /* ---------- one item: cut and weight ---------- */
-  function addSheet(id) {
+  function defSize(it) { return it.unit === "kg" ? (it.price > 600 ? 0.5 : 1) : 1; }
+  function addSheet(id, q0) {
     var ref = byId[id];
     if (!ref) return;
     var it = ref.item, shop = ref.shop, cur = S.basket[id] || {}, n = names(it, shop.kind);
-    var pick = { cut: cur.cut || it.cuts[0] || "", q: cur.q || (it.unit === "kg" ? (it.price > 600 ? 0.5 : 1) : 1) };
+    var pick = { cut: cur.cut || it.cuts[0] || "", q: cur.q || q0 || defSize(it) };
     function draw() {
       var weights = it.unit === "kg" ? [0.25, 0.5, 1, 1.5] : [1, 2, 3, 4];
       if (weights.indexOf(pick.q) < 0) weights = weights.concat([pick.q]).sort(function (a, b) { return a - b; }).slice(-4);
@@ -339,9 +355,189 @@
       var layer = document.getElementById("layer");
       layer.querySelectorAll("[data-cut]").forEach(function (b) { b.onclick = function () { pick.cut = b.dataset.cut; draw(); }; });
       layer.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { pick.q = Number(b.dataset.w); draw(); }; });
-      layer.querySelector("[data-ok]").onclick = function () { setQty(id, pick.q, pick.cut); FK.closeSheet(); render(); FK.toast(n.main + (cur.q ? " updated" : " added")); };
+      layer.querySelector("[data-ok]").onclick = function () { setQty(id, pick.q, pick.cut); delete S.size[id]; FK.closeSheet(); keepPlace(render); FK.toast(n.main + (cur.q ? " updated" : " added")); };
     }
     draw();
+  }
+
+  /* ---------- an aisle: one kind from every shop, a rail of sections, filters ---------- */
+  var AISLE = { fish: ["Fish &", "seafood", "All fish", 300], meat: ["Meat &", "chicken", "All meat", 300],
+    veg: ["Fresh", "vegetables", "All veg", 50], grocery: ["Kitchen", "groceries", "All items", 100] };
+  function aisleAll(kind) {
+    var list = [];
+    S.cat.shops.forEach(function (s) { if (s.kind === kind) s.items.forEach(function (it) { list.push([it, s]); }); });
+    return list;
+  }
+  function secOf(it) { return it.section || "More"; }
+  function aisleItems(kind) {
+    var A = S.aisle, q = A.q.trim().toLowerCase(), cap = AISLE[kind][3];
+    var list = aisleAll(kind).filter(function (x) {
+      var it = x[0], s = x[1];
+      if (A.sec && secOf(it) !== A.sec) return false;
+      if (A.f.under && it.price > cap) return false;
+      if (A.f.open && (!s.open || !it.in_stock)) return false;
+      return !q || (it.name + " " + it.local + " " + s.name).toLowerCase().indexOf(q) >= 0;
+    });
+    var gone = function (x) { return x[0].in_stock && x[1].open ? 0 : 1; };  // what you can order comes first
+    return list.map(function (x, i) { return [x, i]; }).sort(function (a, b) {
+      return gone(a[0]) - gone(b[0]) || (A.f.low ? a[0][0].price - b[0][0].price : 0) || a[1] - b[1];
+    }).map(function (p) { return p[0]; });
+  }
+  function acard(it, shop) {
+    var b = S.basket[it.id], off = !it.in_stock || !shop.open, n = names(it, shop.kind), kg = it.unit === "kg";
+    var on = b ? b.q : (S.size[it.id] || defSize(it));
+    return h`<div class="pcard">${pbox(it, shop, kg ? on : 0)}
+      ${kg && !off ? h`<div class="wch" role="group" aria-label="${n.main}, how much">${[0.5, 1].map(function (w) {
+        return h`<button data-act="size" data-id="${it.id}" data-w="${w}" aria-pressed="${on === w}">${FK.qty("kg", w)}</button>`;
+      })}</div>` : ""}
+      <div class="price"><span>${FK.rs(kg ? Math.round(it.price * on) : it.price)}</span><small>${kg ? FK.rs(it.price) + "/kg" : FK.per(it.unit)}</small></div>
+      <div class="nm">${seaOrMeat(shop.kind) ? FK.nonveg() : ""}<span>${n.main}</span></div>
+      ${n.sub || (b && b.cut) ? h`<div class="en">${[n.sub, b && b.cut].filter(Boolean).join(" · ")}</div>` : ""}
+      <div class="sl">${icon("store", 13, ' stroke-width="2.2"')}${shortName(shop)}</div></div>`;
+  }
+  function aisleGrid(kind) {
+    var list = aisleItems(kind);
+    if (!list.length) return h`<div class="empty"><span class="ring">${icon(kind, 30)}</span><b class="h3">Nothing here right now</b>
+      <span class="t13 muted">Try another section, or clear the filters.</span><button class="btn sm dark" data-act="aclear">Clear filters</button></div>`;
+    return h`<div class="pgrid">${list.map(function (x) { return acard(x[0], x[1]); })}</div>`;
+  }
+  function aisleScreen(kind) {
+    if (!AISLE[kind]) kind = "fish";
+    $tabs.hidden = true;
+    var A = S.aisle, T = AISLE[kind];
+    if (A.kind !== kind) { A.kind = kind; A.sec = ""; A.q = ""; A.search = false; }
+    var all = aisleAll(kind), secs = [];
+    all.forEach(function (x) { if (secs.indexOf(secOf(x[0])) < 0) secs.push(secOf(x[0])); });
+    if (A.sec && secs.indexOf(A.sec) < 0) A.sec = "";
+    var shops = S.cat.shops.filter(function (s) { return s.kind === kind; }), open = shops.filter(function (s) { return s.open; }).length;
+    function pic(sec) {
+      if (!sec) return h`<img class="cover" src="${FK.kindPhoto[kind]}" alt="">`;
+      var x = all.filter(function (y) { return secOf(y[0]) === sec && y[0].img; })[0];
+      return x ? h`<img src="${x[0].img}" alt="">` : icon(kind, 28);
+    }
+    var oldRail = $view.querySelector(".arail"), railY = oldRail ? oldRail.scrollTop : 0;
+    var chip = function (key, label) { return h`<button class="chip" data-act="afilter" data-k="${key}" aria-pressed="${!!A.f[key]}">${label}</button>`; };
+    FK.put($view, h`<div class="bar"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
+        <h1><i>${T[0]}</i> ${T[1]}<small>${shops.length} ${shops.length === 1 ? "shop" : "shops"} · ${open} open now</small></h1>
+        <button class="icon-btn" data-act="asearch" aria-expanded="${A.search}" aria-label="Search the aisle">${icon(A.search ? "close" : "search", 20)}</button></div>
+      ${A.search ? h`<label class="srch" style="margin:2px 16px 10px;height:50px">${icon("search", 19, ' stroke-width="2.2" style="color:var(--green)"')}<span class="sr">Search</span>
+        <input id="aq" type="search" value="${A.q}" placeholder="Search ${T[1]}" autocomplete="off" enterkeyhint="search"></label>` : ""}
+      <div class="rail achips" role="group" aria-label="Filters">${chip("low", "Lowest price")}${chip("under", "Under " + FK.rs(T[3]))}${chip("open", "Open now")}</div>
+      <div class="aisle">
+        ${secs.length > 1 ? h`<nav class="arail" aria-label="Sections">${[""].concat(secs).map(function (sec) {
+          return h`<button data-act="asec" data-sec="${sec}" aria-pressed="${A.sec === sec}"><span class="ap">${pic(sec)}</span>${sec || T[2]}</button>`;
+        })}</nav>` : ""}
+        <div class="scroll agrid" id="agrid">${aisleGrid(kind)}</div>
+      </div>`);
+    var rail = $view.querySelector(".arail");
+    if (rail) rail.scrollTop = railY;
+    var input = document.getElementById("aq");
+    if (input) input.oninput = function () { A.q = input.value; FK.put(document.getElementById("agrid"), aisleGrid(kind)); };
+    floatBar();
+  }
+
+  /* ---------- one item, full screen ---------- */
+  function cutArt(c) {
+    var k = /curry|piece|cube|steak|chunk/i.test(c) ? "curry" : /fry|slice|strip|ring|scored|fillet/i.test(c) ? "fry" : "whole";
+    var p = k === "curry" ? '<ellipse cx="14" cy="17" rx="8" ry="12"/><ellipse cx="29" cy="17" rx="8" ry="12"/><ellipse cx="44" cy="17" rx="8" ry="12"/><path d="M14 12v10M29 12v10M44 12v10"/>'
+      : k === "fry" ? '<path d="M8 10c8-5 32-5 40 0-8 5-32 5-40 0zM8 24c8-5 32-5 40 0-8 5-32 5-40 0z"/><circle cx="28" cy="10" r="1.4"/><circle cx="28" cy="24" r="1.4"/>'
+      : '<path d="M4 17c7-10 24-12 37-3l11-8v22l-11-8c-13 9-30 7-37-3z"/><circle cx="13" cy="14.5" r="1.5"/><path d="M21 10c3 4 3 10 0 14"/>';
+    return FK.raw('<svg class="art" aria-hidden="true" width="56" height="34" viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>");
+  }
+  function itemScreen(id) {
+    $tabs.hidden = true;
+    var ref = byId[id];
+    if (!ref) { location.hash = "#/"; return; }
+    var it = ref.item, shop = ref.shop, cur = S.basket[id] || {}, n = names(it, shop.kind), off = !it.in_stock || !shop.open;
+    if (!S.ipick || S.ipick.id !== id) S.ipick = { id: id, cut: cur.cut || it.cuts[0] || "", q: cur.q || S.size[id] || defSize(it) };
+    var pick = S.ipick, step = stepFor(it.unit), max = it.unit === "kg" ? 10 : 20, kg = it.unit === "kg";
+    var weights = kg ? [0.25, 0.5, 1, 1.5] : [1, 2, 3, 4];
+    if (weights.indexOf(pick.q) < 0) weights = weights.concat([pick.q]).sort(function (a, b) { return a - b; }).slice(-4);
+    var cut = CUTOUT[it.img], back = backTo("#/aisle/" + shop.kind);
+    FK.put($view, h`<div class="scroll" style="padding-bottom:calc(124px + var(--safe-b))">
+        <div class="ihero">
+          <svg class="bg" aria-hidden="true" viewBox="0 0 390 372" preserveAspectRatio="none"><path d="M0 0H390V318C390 340 372 356 350 356H286C246 356 238 334 195 334C152 334 142 372 100 372H40C18 372 0 356 0 334Z"/></svg>
+          <span class="halo" aria-hidden="true"></span>
+          <div class="itop"><a class="icon-btn" href="${back}" aria-label="Back">${icon("back", 22)}</a>
+            <button class="icon-btn" data-act="share" data-id="${id}" aria-label="Share ${n.main}">${icon("share", 20)}</button></div>
+          ${cut ? h`<span class="shade" aria-hidden="true"></span><img class="icut" src="${cut}" alt="${n.main}">`
+            : h`<span class="iph">${it.img ? h`<img src="${it.img}" alt="${n.main}">` : icon(shop.kind, 96, ' stroke-width="1.2"')}</span>`}
+        </div>
+        <div class="ititle"><span class="stack" style="gap:0"><h1 class="${n.main.length > 10 ? "long" : ""}">${n.main}</h1>
+            <span class="en">${seaOrMeat(shop.kind) ? FK.nonveg() : ""}${n.sub || FK.kindName[shop.kind]}</span></span>
+          <span class="ip"><b>${FK.rs(it.price)}</b><small>${FK.per(it.unit).replace("/", "per ")}</small></span></div>
+        <a class="ishop" href="#/shop/${shop.id}"><img src="${FK.shopPhoto[shop.kind]}" alt="">
+          <span class="stack" style="flex:1;gap:6px"><b>${shop.name}</b><small>${shop.open ? "Open now" : "Closed now"} · ${shop.address || shop.area}</small></span>${icon("next", 20)}</a>
+        ${off ? h`<div class="note a">${icon("clock", 20)}<span>${!it.in_stock ? "Sold out at this shop today." : "This shop is closed now. Order when it opens."}</span></div>` : ""}
+        ${it.cuts.length ? h`<div class="sechead"><h2 id="cut-l"><i>How should they</i> cut it?</h2></div>
+          <div class="grid3 pad" role="radiogroup" aria-labelledby="cut-l">${it.cuts.map(function (c) {
+            return h`<button class="cutopt" role="radio" aria-checked="${pick.cut === c}" data-cut="${c}"><span class="tk">${icon("check", 13, ' stroke-width="3"')}</span>${cutArt(c)}${c}</button>`;
+          })}</div>` : ""}
+        <div class="sechead"><h2 id="w-l"><i>How</i> ${kg ? "much?" : "many?"}</h2></div>
+        <div class="seg" role="radiogroup" aria-labelledby="w-l" style="margin:0 16px">${weights.map(function (w) {
+          return h`<button role="radio" aria-checked="${pick.q === w}" data-w="${w}" style="flex-direction:column;gap:0;min-height:58px">${FK.qty(it.unit, w)}<small>${FK.rs(Math.round(it.price * w))}</small></button>`;
+        })}</div>
+        ${kg ? h`<div class="note a">${icon("scale", 20)}<span>${shop.kind === "fish" ? h`<b>Weighed before cleaning.</b> The cleaned fish weighs less. ` : ""}You pay for the weight on the shop’s scale. If they pack a little less, you pay less.</span></div>` : ""}
+        ${cur.q ? h`<button class="link" data-rm style="width:100%;justify-content:center;margin-top:8px;color:var(--red)">${icon("close", 16)}Remove from basket</button>` : ""}
+      </div>
+      <div class="dock idock">
+        <span class="qs" role="group" aria-label="Amount"><button data-iq="-1" aria-label="Less" ${pick.q - step < step - 0.001 ? FK.raw("disabled") : ""}>${icon("minus", 19, ' stroke-width="2.4"')}</button>
+          <span aria-live="polite">${FK.qty(it.unit, pick.q)}</span><button data-iq="1" aria-label="More" ${pick.q + step > max + 0.001 ? FK.raw("disabled") : ""}>${icon("plus", 19, ' stroke-width="2.4"')}</button></span>
+        <button class="btn lime split" data-ok ${off ? FK.raw("disabled") : ""}><span class="two">${off ? (it.in_stock ? "Shop closed" : "Sold out") : cur.q ? "Update basket" : "Add to basket"}<small>${FK.rs(Math.round(it.price * pick.q))} · ${FK.qty(it.unit, pick.q)}</small></span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button>
+      </div>`);
+    floatBar();  // clears the basket bar: this page has its own
+    var redraw = function () { keepPlace(function () { itemScreen(id); }); };
+    $view.querySelectorAll("[data-cut]").forEach(function (b) { b.onclick = function () { pick.cut = b.dataset.cut; redraw(); }; });
+    $view.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { pick.q = Number(b.dataset.w); redraw(); }; });
+    $view.querySelectorAll("[data-iq]").forEach(function (b) {
+      b.onclick = function () { pick.q = Math.min(max, Math.max(step, Math.round((pick.q + step * Number(b.dataset.iq)) * 100) / 100)); redraw(); };
+    });
+    var rm = $view.querySelector("[data-rm]");
+    if (rm) rm.onclick = function () { setQty(id, 0); S.ipick = null; FK.toast(n.main + " removed"); redraw(); };
+    $view.querySelector("[data-ok]").onclick = function () {
+      setQty(id, pick.q, pick.cut); delete S.size[id]; S.ipick = null;
+      FK.toast(n.main + (cur.q ? " updated" : " added"));
+      location.hash = back;
+    };
+  }
+
+  /* ---------- every shop, as a dark card ---------- */
+  function shopx(s) {
+    var words = s.name.replace(/\s*\(demo\)$/, "").split(" "), lead = words.slice(0, words.length > 2 ? 2 : 1), rest = words.slice(lead.length);
+    var stock = s.items.filter(function (i) { return i.in_stock; });
+    return h`<a class="tide night shopx${s.open ? "" : " off"}" href="#/shop/${s.id}" aria-label="${s.name}, ${s.open ? "open now" : "closed now"}">${FK.swell}<span class="in">
+      <span class="kicker">${s.address || s.area}${s.demo ? " · demo" : ""}</span>
+      <b class="nmx">${lead.join(" ")}${rest.length ? h`<i>${rest.join(" ")}</i>` : ""}</b>
+      <span class="meta"><span>${icon("pin", 16, ' stroke-width="2.2"')}${s.area}</span><span>${icon("clock", 16, ' stroke-width="2.2"')}${s.open ? "Open now" : "Closed now"}</span><span>${icon("box", 16, ' stroke-width="2.2"')}${stock.length} ${stock.length === 1 ? "item" : "items"} today</span></span>
+      ${stock.length ? h`<span class="its">${stock.slice(0, 3).map(function (it) {
+        return h`<span><i>${it.img ? h`<img src="${it.img}" alt="">` : icon(s.kind, 22)}</i><span><b>${names(it, s.kind).main}</b><small>${FK.rs(it.price)}</small></span></span>`;
+      })}</span>` : ""}
+      <span class="ft"><small>${FK.kindName[s.kind]}${s.min_order ? " · min. order " + FK.rs(s.min_order) : ""}</small><span class="go">${icon("arrow", 24, ' stroke-width="2.3"')}</span></span>
+    </span></a>`;
+  }
+  function shopList() {
+    var q = S.sq.trim().toLowerCase();
+    var list = S.cat.shops.filter(function (s) {
+      return (S.skind === "all" || s.kind === S.skind) && (!q || (s.name + " " + s.area + " " + FK.kindName[s.kind]).toLowerCase().indexOf(q) >= 0);
+    }).sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0); });
+    return list.length ? list.map(shopx) : h`<div class="empty"><span class="ring">${icon("store", 30)}</span><b class="h3">No shops match</b><span class="t13 muted">Try another word or kind.</span></div>`;
+  }
+  function shopsScreen() {
+    $tabs.hidden = true;
+    var open = S.cat.shops.filter(function (s) { return s.open; }).length;
+    FK.put($view, h`<div class="bar"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
+        <h1><i>Shops</i> near you<small>${open} of ${S.cat.shops.length} open now</small></h1></div>
+      <div class="scroll" style="padding-bottom:calc(124px + var(--safe-b))">
+        <label class="srch lime" style="margin-top:2px">${icon("search", 21, ' stroke-width="2.2"')}<span class="sr">Search shops</span>
+          <input id="sq" type="search" value="${S.sq}" placeholder="Search shops near you" autocomplete="off" enterkeyhint="search"></label>
+        <div class="rail" role="group" aria-label="Show" style="padding-top:12px">${["all", "fish", "meat", "veg", "grocery"].map(function (k) {
+          return h`<button class="chip" data-act="skind" data-k="${k}" aria-pressed="${S.skind === k}">${k === "all" ? "All" : FK.kindShort[k]}</button>`;
+        })}</div>
+        <div id="shoplist">${shopList()}</div>
+      </div>`);
+    var input = document.getElementById("sq");
+    input.oninput = function () { S.sq = input.value; FK.put(document.getElementById("shoplist"), shopList()); };
+    floatBar();
   }
 
   /* ---------- basket and checkout ---------- */
@@ -371,7 +567,7 @@
       return;
     }
     var closed = B.groups.filter(function (g) { return !g.shop.open; });
-    FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/" aria-label="Back">${icon("back", 22)}</a>
+    FK.put($view, h`<div class="bar"><a class="icon-btn" href="${/checkout/.test(backTo("")) ? "#/" : backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
       <h1><i>Your</i> basket<small>${B.count} ${B.count === 1 ? "item" : "items"} from ${B.groups.length} ${B.groups.length === 1 ? "shop" : "shops"} · one delivery</small></h1></div>
       <div class="scroll" style="padding-bottom:calc(130px + var(--safe-b))">
         ${route(B)}
@@ -646,8 +842,33 @@
     var act = t.dataset.act, id = Number(t.dataset.id);
     if (act === "install") { FK.install.run("FrescoKart", "/app/icon-192.png"); return; }
     if (act === "install-later") { FK.install.later(t.dataset.key, Number(t.dataset.days) || 14); render(); return; }
-    if (act === "add") { var ref = byId[id]; if (ref && (ref.item.unit === "kg" || ref.item.cuts.length)) addSheet(id); else { setQty(id, 1); keepPlace(render); } }
-    else if (act === "open") addSheet(id);
+    if (act === "add") {  // a size picked on an aisle card adds at once; a cut, or a weight not picked yet, asks first
+      var ref = byId[id], q = Number(t.dataset.q) || 0;
+      if (!ref) return;
+      if (ref.item.cuts.length || (ref.item.unit === "kg" && !q)) addSheet(id, q);
+      else { setQty(id, q || 1); delete S.size[id]; keepPlace(render); FK.toast(names(ref.item, ref.shop.kind).main + " added"); }
+    }
+    else if (act === "open") location.hash = "#/item/" + id;
+    else if (act === "size") { var w = Number(t.dataset.w); if (S.basket[id]) setQty(id, w); else S.size[id] = w; keepPlace(render); }
+    else if (act === "asec") { S.aisle.sec = t.dataset.sec; render(); }
+    else if (act === "afilter") { S.aisle.f[t.dataset.k] = !S.aisle.f[t.dataset.k]; render(); }
+    else if (act === "aclear") { S.aisle.f = { low: false, under: false, open: false }; S.aisle.sec = ""; S.aisle.q = ""; render(); }
+    else if (act === "asearch") {
+      S.aisle.search = !S.aisle.search;
+      if (!S.aisle.search) S.aisle.q = "";
+      render();
+      var aq = document.getElementById("aq");
+      if (aq) aq.focus();
+    }
+    else if (act === "skind") { S.skind = t.dataset.k; keepPlace(render); }
+    else if (act === "share") {
+      var sr = byId[id];
+      if (!sr) return;
+      var nm = names(sr.item, sr.shop.kind).main, url = location.origin + "/app/#/item/" + id;
+      var data = { title: nm + " · FrescoKart", text: nm + " from " + sr.shop.name + ", " + FK.rs(sr.item.price) + FK.per(sr.item.unit), url: url };
+      if (navigator.share) navigator.share(data).catch(function () { });
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { FK.toast("Link copied"); }, function () { FK.toast("Could not copy the link", true); });
+    }
     else if (act === "inc") { var it = byId[id].item; if (S.basket[id].q + stepFor(it.unit) <= (it.unit === "kg" ? 10 : 20)) setQty(id, S.basket[id].q + stepFor(it.unit)); keepPlace(render); }
     else if (act === "dec") { var it2 = byId[id].item; setQty(id, S.basket[id].q - stepFor(it2.unit)); keepPlace(render); }
     else if (act === "kind") { S.kind = t.dataset.k; keepPlace(render); }
@@ -686,6 +907,11 @@
     S.refresh = null;
     FK.closeSheet();
     var r = location.hash.replace(/^#\/?/, "").split("/");
+    if (S.cat && S.cat.shops.length) {
+      if (r[0] === "aisle") return aisleScreen(r[1]);
+      if (r[0] === "item") return itemScreen(Number(r[1]));
+      if (r[0] === "shops") return shopsScreen();
+    }
     if (r[0] === "shop" && S.cat) return shopScreen(Number(r[1]));
     if (r[0] === "basket" && S.cat) return basket();
     if (r[0] === "checkout" && S.cat) return checkout();
@@ -693,7 +919,16 @@
     if (r[0] === "orders") return ordersScreen();
     return home();
   }
-  window.addEventListener("hashchange", function () { render(); var sc = $view.querySelector(".scroll"); if (sc) sc.scrollTop = 0; });
+  window.addEventListener("hashchange", function () {
+    var now = hashOf();
+    if (trail.length > 1 && trail[trail.length - 2] === now) trail.pop();  // went back
+    else if (trail[trail.length - 1] !== now) trail.push(now);
+    if (trail.length > 30) trail.shift();
+    if (!/^#\/item\//.test(now)) S.ipick = null;
+    render();
+    var sc = $view.querySelector(".scroll");
+    if (sc) sc.scrollTop = 0;
+  });
   FK.watchNet();
   FK.registerSW("/app/sw.js", "/app/");
   FK.install.onChange = function () { var a = document.activeElement; if (!/checkout/.test(location.hash) && !(a && a.tagName === "INPUT")) keepPlace(render); };

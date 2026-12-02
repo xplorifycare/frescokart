@@ -103,7 +103,7 @@ SCHEMA_PG = SCHEMA_SQLITE.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIA
 TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money")
 
 # Starting items for a new shop, by kind. Shops change prices and add their own items in the partner app.
-# Only the fish have photos in web/img; the apps draw a tile for the rest.
+# The fish carry their photo here; other items find one through photo_for() below, by name.
 STARTER = {
     "fish": [
         ("Seer fish", "Neymeen", "Fish", "kg", 1080, ["Curry cut", "Fry slices", "Whole, cleaned"], "/img/seer.webp"),
@@ -239,10 +239,48 @@ def qty_ok(unit, qty):
     return 1 <= qty <= 20 and abs(qty - round(qty)) < 1e-6
 
 
+# A photo in web/img for an item that has none, matched on its English or Malayalam name, so the items a shop
+# types in itself ("Chicken", "Thakkali") get a picture too. First match wins: specific words come before broad ones.
+PHOTOS = tuple((re.compile(p), "/img/" + f + ".webp") for p, f in (
+    (r"(chicken|kozhi).*bone ?less|bone ?less.*(chicken|kozhi)", "chicken-boneless"),
+    (r"chicken|kozhi", "chicken-curry-cut"),
+    (r"mutton|goat|\baadu\b|lamb", "mutton-curry-cut"),
+    (r"\beggs?\b|mutta", "eggs"),
+    (r"tomato|thakkali", "tomato"),
+    (r"shallot|cheriya ?ulli|small onion|kunjulli", "shallots"),
+    (r"onion|savala|sabola", "onion"),
+    (r"chill?i powder|chili powder|mulaku ?podi", "chilli-powder"),
+    (r"turmeric|manjal", "turmeric-powder"),
+    (r"green chill?i|pacha ?mulaku", "green-chilli"),
+    (r"ginger|\binji\b|garlic|vel(l|lu|uth)ulli", "ginger-garlic"),
+    (r"coriander leaves|malli ?ila|cilantro", "coriander"),
+    (r"curry leaves|kariveppil", "curry-leaves"),
+    (r"\bmint\b|pudina|puthina", "mint"),
+    (r"coconut oil|velichenna", "coconut-oil"),
+    (r"coconut|thenga|nalikeram", "coconut"),
+    (r"banana|nendran|ethappazham|ethakka", "nendran-banana"),
+    (r"raw mango|pacha ?manga|\bmaa?nga\b", "raw-mango"),
+    (r"matta|kuthari|red rice", "matta-rice"),
+))
+
+
+MADE = re.compile(r"masala|powder|podi|paste|pickle|achar|sauce|milk|stock|cube|chips|\boil\b")  # "Chicken masala" is a spice
+MADE_OK = ("/img/chilli-powder.webp", "/img/turmeric-powder.webp", "/img/coconut-oil.webp")
+
+
+def photo_for(name, local=""):
+    text = ((name or "") + " " + (local or "")).lower()
+    made = MADE.search(text)
+    for pattern, path in PHOTOS:
+        if pattern.search(text) and (not made or path in MADE_OK):
+            return path
+    return ""
+
+
 def item_dict(r):
     return {"id": r["id"], "name": r["name"], "local": r["local_name"] or "", "section": r["section"] or "",
             "unit": r["unit"], "price": money(r["price"]), "in_stock": bool(r["in_stock"]),
-            "cuts": json.loads(r["cuts"] or "[]"), "img": r["img"] or ""}
+            "cuts": json.loads(r["cuts"] or "[]"), "img": r["img"] or photo_for(r["name"], r["local_name"])}
 
 
 def add_items(c, core, shop_id, kind):
@@ -303,7 +341,7 @@ def order_detail(c, oid, viewer):
                 continue
             lines.append({"id": it["id"], "name": it["name"], "local": it["local_name"] or "", "unit": it["unit"],
                           "qty": it["qty"], "price": money(it["price"]), "cut": it["cut"] or "", "line": money(it["line"]),
-                          "packed": it["packed_qty"], "out": bool(it["is_out"]), "img": it["img"] or ""})
+                          "packed": it["packed_qty"], "out": bool(it["is_out"]), "img": it["img"] or photo_for(it["name"], it["local_name"])})
         entry = {"shop_id": s["shop_id"], "name": s["shop_name"], "kind": s["shop_kind"], "status": s["status"],
                  "ready_mins": s["ready_mins"], "accepted_at": s["accepted_at"], "ready_at": s["ready_at"], "picked_at": s["picked_at"],
                  "subtotal": money(s["subtotal"]), "packed_total": None if s["packed_total"] is None else money(s["packed_total"]),
@@ -580,7 +618,7 @@ def shop_orders(c, shop):
                     "rider": rider, "reject_reason": r["reject_reason"] or "",
                     "items": [{"id": i["id"], "name": i["name"], "local": i["local_name"] or "", "unit": i["unit"], "qty": i["qty"],
                                "price": money(i["price"]), "cut": i["cut"] or "", "line": money(i["line"]), "packed": i["packed_qty"],
-                               "out": bool(i["is_out"]), "img": i["img"] or ""} for i in items]})
+                               "out": bool(i["is_out"]), "img": i["img"] or photo_for(i["name"], i["local_name"])} for i in items]})
     return out
 
 

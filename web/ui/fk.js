@@ -98,7 +98,9 @@
     scale: '<path d="M5 20h14M6.5 20l1-9h9l1 9M12 11V7M7 7h10"/><circle cx="12" cy="15.5" r="1.5"/>',
     chat: '<path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5z"/>', "in": '<path d="M17.5 6.5l-11 11M6.5 9.5v8h8"/>',
     mute: '<path d="M4.5 9.5v5H8l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5"/>', swap: '<path d="M6 8h12l-3-3.5M18 16H6l3 3.5"/>',
-    note: '<path d="M5 4.5h14v15H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/>'
+    note: '<path d="M5 4.5h14v15H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25"/>',
+    share: '<path d="M12 15V4M8 7.5L12 3.5l4 4M5.5 11.5v7a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-7"/>'
   };
   FK.icon = function (name, size, extra) {
     var s = size || 20, w = s >= 20 ? 2 : 2.2;
