@@ -84,6 +84,18 @@ body.is-ml legend{font:700 15px/1.45 var(--ml)}
 .role.on .tick-s{display:block}
 .role:has(input:focus-visible){outline:3px solid var(--sea);outline-offset:2px}
 
+/* what a rider earns: shown only when "Delivery rider" is picked */
+.pay{margin:0 0 20px;padding:14px 16px 12px;border-radius:16px;background:var(--green-t)}
+.pay h3{margin:0 0 4px;font:700 15px/1.35 var(--body);color:var(--green-d)}
+.pay dl{margin:0}
+.pay dl div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid rgba(0,107,72,.14)}
+.pay dl div.main{border-top:0;padding-top:0}
+.pay dt{min-width:0;color:var(--ink2);font-size:14px;font-weight:600;line-height:1.4}
+.pay dd{flex:none;margin:0;color:var(--green-d);font:700 16px/1.2 var(--body);font-variant-numeric:tabular-nums}
+.pay .main dd{font:800 30px/1.1 var(--display);letter-spacing:-.03em;color:var(--green)}
+.pay p{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+body.is-ml .pay h3{font:700 15px/1.45 var(--ml)}
+
 /* where you live */
 .searchbar{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 14px;border:1.5px solid var(--line2);border-radius:14px;background:#fff;margin-bottom:8px}
 .searchbar:focus-within{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,107,72,.15)}

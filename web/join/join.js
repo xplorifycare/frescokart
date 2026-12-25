@@ -12,8 +12,10 @@
       lede_customer: "We're starting place by place. The places with the most homes on the list go first.",
       h1_shop: "Get orders from the homes around your shop.",
       lede_shop: "We bring the customers and the delivery. Registering is free.",
-      h1_rider: "Deliver in your own area. Pick your hours.",
-      lede_rider: "Short local trips. Register now and we'll call you before we start.",
+      h1_rider: "Earn from ₹40 a trip. Pick your hours.",
+      lede_rider: "Ride in your own area and keep 100% of tips. We'll call you before we start.",
+      pay_t: "What you earn", pay_trip: "Each trip, up to 8 km", pay_shop: "Each extra shop", pay_km: "Each km after 8 km",
+      pay_tips: "Tips you keep", pay_bonus: "Bonus for your first 25 trips*", pay_fine: "*When you complete 25 trips. T&C apply.",
       s1: "I am a", r_customer: "Customer", r_shop: "Shop owner", r_rider: "Delivery rider",
       s2: "Where do you live?", pin_ph: "PIN code, e.g. 682024",
       no_pin: "Don't know your PIN? Choose district and place", choose_d: "Choose your district",
@@ -99,8 +101,10 @@
       lede_customer: "ഓരോ സ്ഥലത്തായാണ് ഞങ്ങൾ തുടങ്ങുന്നത്. കൂടുതൽ വീടുകൾ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
       h1_shop: "നിങ്ങളുടെ കടയ്ക്ക് ചുറ്റുമുള്ള വീടുകളിൽ നിന്ന് ഓർഡറുകൾ.",
       lede_shop: "കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ എത്തിക്കാം. രജിസ്റ്റർ ചെയ്യാൻ ഫീസില്ല.",
-      h1_rider: "സ്വന്തം ഏരിയയിൽ ഡെലിവറി. സമയം നിങ്ങളുടേത്.",
-      lede_rider: "ചെറിയ ലോക്കൽ ട്രിപ്പുകൾ. ഇപ്പോൾ രജിസ്റ്റർ ചെയ്യൂ, തുടങ്ങും മുൻപ് ഞങ്ങൾ വിളിക്കാം.",
+      h1_rider: "ട്രിപ്പിന് ₹40 മുതൽ. സമയം നിങ്ങളുടേത്.",
+      lede_rider: "സ്വന്തം ഏരിയ, ടിപ്പ് മുഴുവൻ നിങ്ങൾക്ക്. തുടങ്ങും മുൻപ് ഞങ്ങൾ വിളിക്കാം.",
+      pay_t: "നിങ്ങൾക്ക് കിട്ടുന്നത്", pay_trip: "ഓരോ ട്രിപ്പിനും, 8 കി.മീ. വരെ", pay_shop: "ഓരോ അധിക കടയ്ക്കും", pay_km: "8 കി.മീ. കഴിഞ്ഞാൽ ഓരോ കി.മീ.ക്കും",
+      pay_tips: "ടിപ്പ് മുഴുവൻ നിങ്ങൾക്ക്", pay_bonus: "ആദ്യ 25 ട്രിപ്പിന് ബോണസ്*", pay_fine: "*25 ട്രിപ്പ് പൂർത്തിയാക്കിയാൽ. നിബന്ധനകൾ ബാധകം.",
       s1: "നിങ്ങൾ ആരാണ്?", r_customer: "കസ്റ്റമർ", r_shop: "കടയുടമ", r_rider: "ഡെലിവറി റൈഡർ",
       s2: "നിങ്ങൾ എവിടെയാണ് താമസം?", pin_ph: "പിൻ കോഡ്, ഉദാ: 682024",
       no_pin: "പിൻ കോഡ് അറിയില്ലേ? ജില്ലയും സ്ഥലവും തിരഞ്ഞെടുക്കൂ", choose_d: "ജില്ല തിരഞ്ഞെടുക്കൂ",
@@ -283,6 +287,7 @@
     if (img.getAttribute("src") !== hero[0]) { img.setAttribute("src", hero[0]); }
     img.style.objectPosition = hero[1];
     $("lede").textContent = t("lede_" + state.role);
+    $("pay").hidden = state.role !== "rider";
     $("pill").textContent = state.pillName ? t("coming_to", { name: state.pillName }) : t("coming_kerala");
     $("submit").textContent = state.sending ? t("sending") : ctaText();
     $("form").querySelector("h2").textContent = state.fb ? t("fb_form_t") : t("form_t");
