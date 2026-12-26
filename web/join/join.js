@@ -8,28 +8,28 @@
   var T = {
     en: {
       coming_kerala: "Coming soon across Kerala", coming_to: "Coming soon to {name}",
-      h1_customer: "Fresh fish, meat and vegetables from shops near you. At your door.",
-      lede_customer: "We're starting place by place. The places with the most homes on the list go first.",
-      h1_shop: "Get orders from the homes around your shop.",
+      h1_customer: "Your nearby shops,", h1b_customer: "at your door.",
+      lede_customer: "Fish, meat and vegetables, delivered home. The places with the most homes go first.",
+      h1_shop: "Orders from the homes", h1b_shop: "around your shop.",
       lede_shop: "We bring the customers and the delivery. Registering is free.",
-      h1_rider: "Earn from ₹40 a trip. Pick your hours.",
-      lede_rider: "Ride in your own area and keep 100% of tips. We'll call you before we start.",
+      h1_rider: "Ride in your own area.", h1b_rider: "Earn from ₹40 a trip.",
+      lede_rider: "Pick your hours and keep 100% of tips. We'll call you before we start.",
       pay_t: "What you earn", pay_trip: "Each trip, up to 8 km", pay_shop: "Each extra shop", pay_km: "Each km after 8 km",
       pay_tips: "Tips you keep", pay_bonus: "Bonus for your first 25 trips*", pay_fine: "*When you complete 25 trips. T&C apply.",
       s1: "I am a", r_customer: "Customer", r_shop: "Shop owner", r_rider: "Delivery rider",
-      s2: "Where do you live?", pin_ph: "PIN code, e.g. 682024",
-      no_pin: "Don't know your PIN? Choose district and place", choose_d: "Choose your district",
+      s2: "Where do you live?", s2_shop: "Where is your shop?", pin_ph: "PIN code, e.g. 682024",
+      no_pin: "Don't know your PIN? Choose your district", choose_d: "Choose your district",
       place_ph: "Type your place", pin_bad: "We couldn't find this PIN code in Kerala. Check it, or choose your district below.",
       pin_which: "Which one is your place?", other_place: "Somewhere else", other_place_q: "Name of your place",
       use_typed: "Use “{q}”", change: "Change",
-      area_sub: "{area} area · PIN {pin} · {district}", typed_sub: "{district} · we'll add your place",
+      area_sub: "{area} area · PIN {pin} · {district}", typed_sub: "{district} · we'll add your place",
       unit_customer: "homes", unit_shop: "shops", unit_rider: "riders",
       rank: "#{rank} in Kerala right now", rank0: "Be the first in this area!",
       s3: "My WhatsApp number", name_ph: "Your name (optional)",
       consent: "Send me updates on WhatsApp about FrescoKart in my area. I can stop anytime.", privacy: "Privacy",
       cta_customer: "Join the list", cta_shop: "Register my shop", cta_rider: "Register as a rider",
       fine: "No app, no OTP. Reply STOP anytime.", sending: "Saving…",
-      e_phone: "Enter a 10-digit mobile number.", e_area: "Tell us where you live.", e_place: "Type the name of your place.",
+      e_phone: "Enter a 10-digit mobile number.", e_area: "Tell us where you live.", e_area_shop: "Tell us where your shop is.", e_place: "Type the name of your place.",
       e_consent: "Tick the box so we can message you.", e_net: "Couldn't reach us. Check your internet and try again.",
       e_rate: "Too many tries. Please wait a while and try again.", e_save: "Couldn't save. Try again.",
       already_t: "This number is already on the list 👍",
@@ -48,7 +48,7 @@
       p_customer: "{area} area", p_shop: "Shops in {area}", p_rider: "Riders in {area}",
       p_of_customer: "of {t} homes", p_of_shop: "of {t} shops", p_of_rider: "of {t} riders",
       p_rank: "#{rank} in Kerala", p_left: "{r} more homes and we can start here.", p_reached: "Goal reached! We'll message you the start date.",
-      m_time: "30 SEC", m_open: "Answer now", m_done: "Thanks! Your answers are saved.", m_edit: "Edit answers",
+      m_time: "30 seconds", m_open: "Answer now", m_done: "Thanks! Your answers are saved.", m_edit: "Edit answers",
       g_join: "Join the {area} WhatsApp group", g_join_shop: "Join the shop owners' group", g_join_rider: "Join the riders' group",
       brought: "{n} people joined with your link. Thank you!", brought1: "1 person joined with your link. Thank you!",
       brought0: "Every neighbour who joins with your link moves {area} up.",
@@ -79,46 +79,50 @@
       rt_morning: "Morning 6–11", rt_afternoon: "Afternoon 11–4", rt_evening: "Evening 4–9",
       save: "Save answers", saved: "Thank you! We'll keep you posted.",
       again: "Sign up another number",
-      race_t: "Which place gets FrescoKart first?", race_s: "Top places in Kerala right now",
+      race_t: "Which place gets", race_b: "FrescoKart first?", race_s: "Top places in Kerala right now",
       race_empty: "No place on the board yet. Yours could be the first.", all_d: "All districts",
-      race_t_d: "Which part of {d} gets FrescoKart first?", race_s_d: "Top places in {d} right now",
+      race_t_d: "Which part of {d} gets", race_s_d: "Top places in {d} right now",
       race_empty_d: "No place in {d} on the board yet. Yours could be the first.",
       fb_title: "You're on the {d} list!",
       fb_sub: "Thanks for signing up. We'll message you on WhatsApp before FrescoKart starts in your area.",
       fb_mine: "Get your own invite link", fb_mine_s: "See how many neighbours join through you",
       fb_form_t: "Your own invite link", fb_cta: "Get my invite link",
       g_follow: "Follow {area} updates on WhatsApp",
-      how_t: "How it works", how1: "Join the list for your place.", how1s: "Takes 20 seconds on your phone.",
+      how_a: "Three small steps", how_b: "to get it started.", live: "Live now", d_kollam: "Kollam", d_msg: "We're starting in your place!", s_fish: "Fish stall", s_meat: "Butcher", s_veg: "Vegetable shop",
+      how1_shop: "Register your shop.", how1s_shop: "Takes 20 seconds on your phone.", how2_shop: "We call and visit your shop.", how2s_shop: "We explain how it works.", how3_shop: "Get orders from nearby homes.", how3s_shop: "We bring the customers and the delivery.",
+      how1_rider: "Register for your area.", how1s_rider: "Takes 20 seconds on your phone.", how2_rider: "We call you before we start.", how2s_rider: "We explain the shifts and the pay.", how3_rider: "Pick your hours and ride.", how3s_rider: "Short local trips, from ₹40 each.",
+      last_a: "Be the first", last_b: "in your area.", last_s: "The more homes join, the sooner we start there.",
+      how1: "Join the list for your place.", how1s: "Takes 20 seconds on your phone.",
       how2: "Tell us the shops you trust.", how2s: "We bring your fish stall, butcher and vegetable shop on.",
       how3: "Your place reaches its goal, we start.", how3s: "You hear first on WhatsApp. Fresh to your door.",
-      board_tag: "KERALA'S FAVOURITES", form_t: "Join the list", form_q: "20 SECONDS",
+      form_t: "Join the list", form_q: "20 seconds",
       trust1: "No app", trust2: "No OTP", trust3: "Stop anytime", made: "Made in Kerala",
       f_wa: "WhatsApp us", f_privacy: "Privacy"
     },
     ml: {
       coming_kerala: "കേരളത്തിൽ ഉടൻ", coming_to: "ഉടൻ വരുന്നു: {name}",
-      h1_customer: "അടുത്തുള്ള കടകളിലെ മീൻ, ഇറച്ചി, പച്ചക്കറി — ഇനി വീട്ടുപടിക്കൽ.",
-      lede_customer: "ഓരോ സ്ഥലത്തായാണ് ഞങ്ങൾ തുടങ്ങുന്നത്. കൂടുതൽ വീടുകൾ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
-      h1_shop: "നിങ്ങളുടെ കടയ്ക്ക് ചുറ്റുമുള്ള വീടുകളിൽ നിന്ന് ഓർഡറുകൾ.",
+      h1_customer: "അടുത്തുള്ള കടകൾ,", h1b_customer: "ഇനി വീട്ടുപടിക്കൽ.",
+      lede_customer: "ഫ്രഷ് മീനും ഇറച്ചിയും പച്ചക്കറിയും വീട്ടിലെത്തും. കൂടുതൽ വീടുകൾ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
+      h1_shop: "ചുറ്റുമുള്ള വീടുകളിൽ നിന്ന്", h1b_shop: "കടയിലേക്ക് ഓർഡർ.",
       lede_shop: "കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ എത്തിക്കാം. രജിസ്റ്റർ ചെയ്യാൻ ഫീസില്ല.",
-      h1_rider: "ട്രിപ്പിന് ₹40 മുതൽ. സമയം നിങ്ങളുടേത്.",
-      lede_rider: "സ്വന്തം ഏരിയ, ടിപ്പ് മുഴുവൻ നിങ്ങൾക്ക്. തുടങ്ങും മുൻപ് ഞങ്ങൾ വിളിക്കാം.",
+      h1_rider: "സ്വന്തം ഏരിയയിൽ ഓടിക്കൂ.", h1b_rider: "ട്രിപ്പിന് ₹40 മുതൽ.",
+      lede_rider: "സമയം നിങ്ങളുടേത്, ടിപ്പ് മുഴുവൻ നിങ്ങൾക്ക്. തുടങ്ങും മുൻപ് ഞങ്ങൾ വിളിക്കാം.",
       pay_t: "നിങ്ങൾക്ക് കിട്ടുന്നത്", pay_trip: "ഓരോ ട്രിപ്പിനും, 8 കി.മീ. വരെ", pay_shop: "ഓരോ അധിക കടയ്ക്കും", pay_km: "8 കി.മീ. കഴിഞ്ഞാൽ ഓരോ കി.മീ.ക്കും",
       pay_tips: "ടിപ്പ് മുഴുവൻ നിങ്ങൾക്ക്", pay_bonus: "ആദ്യ 25 ട്രിപ്പിന് ബോണസ്*", pay_fine: "*25 ട്രിപ്പ് പൂർത്തിയാക്കിയാൽ. നിബന്ധനകൾ ബാധകം.",
       s1: "നിങ്ങൾ ആരാണ്?", r_customer: "കസ്റ്റമർ", r_shop: "കടയുടമ", r_rider: "ഡെലിവറി റൈഡർ",
-      s2: "നിങ്ങൾ എവിടെയാണ് താമസം?", pin_ph: "പിൻ കോഡ്, ഉദാ: 682024",
-      no_pin: "പിൻ കോഡ് അറിയില്ലേ? ജില്ലയും സ്ഥലവും തിരഞ്ഞെടുക്കൂ", choose_d: "ജില്ല തിരഞ്ഞെടുക്കൂ",
+      s2: "നിങ്ങൾ എവിടെയാണ് താമസം?", s2_shop: "നിങ്ങളുടെ കട എവിടെയാണ്?", pin_ph: "പിൻ കോഡ്, ഉദാ: 682024",
+      no_pin: "പിൻ കോഡ് അറിയില്ലേ? ജില്ല തിരഞ്ഞെടുക്കൂ", choose_d: "ജില്ല തിരഞ്ഞെടുക്കൂ",
       place_ph: "സ്ഥലത്തിന്റെ പേര് ഇംഗ്ലീഷിൽ ടൈപ്പ് ചെയ്യൂ", pin_bad: "ഈ പിൻ കോഡ് കേരളത്തിൽ കണ്ടില്ല. പരിശോധിക്കൂ, അല്ലെങ്കിൽ താഴെ ജില്ല തിരഞ്ഞെടുക്കൂ.",
       pin_which: "ഇതിൽ ഏതാണ് നിങ്ങളുടെ സ്ഥലം?", other_place: "മറ്റൊരു സ്ഥലം", other_place_q: "സ്ഥലത്തിന്റെ പേര്",
       use_typed: "“{q}” ചേർക്കൂ", change: "മാറ്റുക",
-      area_sub: "{area} ഏരിയ · പിൻ {pin} · {district}", typed_sub: "{district} · നിങ്ങളുടെ സ്ഥലം ഞങ്ങൾ ചേർക്കാം",
+      area_sub: "{area} ഏരിയ · പിൻ {pin} · {district}", typed_sub: "{district} · നിങ്ങളുടെ സ്ഥലം ഞങ്ങൾ ചേർക്കാം",
       unit_customer: "വീടുകൾ", unit_shop: "കടകൾ", unit_rider: "റൈഡർമാർ",
       rank: "കേരളത്തിൽ ഇപ്പോൾ #{rank}", rank0: "ഈ ഏരിയയിൽ ആദ്യം ചേരൂ!",
       s3: "വാട്സ്ആപ്പ് നമ്പർ", name_ph: "പേര് (നിർബന്ധമില്ല)",
       consent: "എന്റെ ഏരിയയിലെ FrescoKart വിവരങ്ങൾ വാട്സ്ആപ്പിൽ അയക്കാം. എപ്പോൾ വേണമെങ്കിലും നിർത്താം.", privacy: "സ്വകാര്യതാ നയം",
       cta_customer: "ലിസ്റ്റിൽ ചേരൂ", cta_shop: "കട രജിസ്റ്റർ ചെയ്യൂ", cta_rider: "റൈഡറായി രജിസ്റ്റർ ചെയ്യൂ",
       fine: "ആപ്പ് വേണ്ട, OTP വേണ്ട. STOP എന്ന് അയച്ചാൽ മെസേജുകൾ നിർത്താം.", sending: "സേവ് ചെയ്യുന്നു…",
-      e_phone: "10 അക്ക മൊബൈൽ നമ്പർ നൽകൂ.", e_area: "താമസസ്ഥലം നൽകൂ.", e_place: "സ്ഥലത്തിന്റെ പേര് എഴുതൂ.",
+      e_phone: "10 അക്ക മൊബൈൽ നമ്പർ നൽകൂ.", e_area: "താമസസ്ഥലം നൽകൂ.", e_area_shop: "കടയുടെ സ്ഥലം നൽകൂ.", e_place: "സ്ഥലത്തിന്റെ പേര് എഴുതൂ.",
       e_consent: "മെസേജ് അയക്കാൻ ബോക്സിൽ ടിക്ക് ചെയ്യൂ.", e_net: "കണക്ഷൻ കിട്ടിയില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കൂ.",
       e_rate: "ഒരുപാട് ശ്രമങ്ങൾ. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.", e_save: "സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
       already_t: "ഈ നമ്പർ ഇതിനകം ലിസ്റ്റിലുണ്ട് 👍",
@@ -168,26 +172,32 @@
       rt_morning: "രാവിലെ 6–11", rt_afternoon: "ഉച്ച 11–4", rt_evening: "വൈകിട്ട് 4–9",
       save: "സേവ് ചെയ്യൂ", saved: "നന്ദി! വിവരങ്ങൾ ഞങ്ങൾ അറിയിക്കാം.",
       again: "മറ്റൊരു നമ്പർ ചേർക്കൂ",
-      race_t: "FrescoKart ആദ്യം എവിടെ?", race_s: "ഇപ്പോൾ കേരളത്തിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
+      race_t: "FrescoKart", race_b: "ആദ്യം എവിടെ?", race_s: "ഇപ്പോൾ കേരളത്തിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
       race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", all_d: "എല്ലാ ജില്ലകളും",
-      race_t_d: "{d} ജില്ലയിൽ FrescoKart ആദ്യം എവിടെ?", race_s_d: "ഇപ്പോൾ {d} ജില്ലയിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
+      race_t_d: "{d} ജില്ലയിൽ FrescoKart", race_s_d: "ഇപ്പോൾ {d} ജില്ലയിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
       race_empty_d: "{d} ജില്ലയിൽ നിന്ന് ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.",
       fb_title: "നിങ്ങൾ {d} ലിസ്റ്റിലുണ്ട്!",
       fb_sub: "ചേർന്നതിന് നന്ദി. നിങ്ങളുടെ ഏരിയയിൽ FrescoKart തുടങ്ങും മുൻപ് വാട്സ്ആപ്പിൽ അറിയിക്കാം.",
       fb_mine: "സ്വന്തം ഇൻവൈറ്റ് ലിങ്ക് നേടൂ", fb_mine_s: "നിങ്ങളുടെ ലിങ്കിലൂടെ എത്ര അയൽക്കാർ ചേർന്നെന്ന് കാണാം",
       fb_form_t: "നിങ്ങളുടെ ഇൻവൈറ്റ് ലിങ്ക്", fb_cta: "എന്റെ ഇൻവൈറ്റ് ലിങ്ക് നേടൂ",
       g_follow: "{area} അപ്ഡേറ്റുകൾ വാട്സ്ആപ്പിൽ ഫോളോ ചെയ്യൂ",
-      how_t: "എങ്ങനെ?", how1: "നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ.", how1s: "ഫോണിൽ 20 സെക്കൻഡ് മതി.",
+      how_a: "തുടങ്ങാൻ", how_b: "മൂന്ന് ചെറിയ കാര്യങ്ങൾ.", live: "ഇപ്പോൾ ലൈവ്", d_kollam: "കൊല്ലം", d_msg: "നിങ്ങളുടെ സ്ഥലത്ത് തുടങ്ങുന്നു!", s_fish: "മീൻകട", s_meat: "ഇറച്ചിക്കട", s_veg: "പച്ചക്കറിക്കട",
+      how1_shop: "നിങ്ങളുടെ കട രജിസ്റ്റർ ചെയ്യൂ.", how1s_shop: "ഫോണിൽ 20 സെക്കൻഡ് മതി.", how2_shop: "ഞങ്ങൾ വിളിച്ച് കടയിൽ വരാം.", how2s_shop: "എങ്ങനെയെന്ന് വിശദമായി പറയാം.", how3_shop: "അടുത്തുള്ള വീടുകളിൽ നിന്ന് ഓർഡർ.", how3s_shop: "കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ എത്തിക്കാം.",
+      how1_rider: "നിങ്ങളുടെ ഏരിയയിൽ രജിസ്റ്റർ ചെയ്യൂ.", how1s_rider: "ഫോണിൽ 20 സെക്കൻഡ് മതി.", how2_rider: "തുടങ്ങും മുൻപ് ഞങ്ങൾ വിളിക്കാം.", how2s_rider: "ഷിഫ്റ്റും പേയ്‌മെന്റും വിശദമായി പറയാം.", how3_rider: "ഇഷ്ടമുള്ള സമയത്ത് ഓടിക്കൂ.", how3s_rider: "ചെറിയ ലോക്കൽ ട്രിപ്പുകൾ, ₹40 മുതൽ.",
+      last_a: "നിങ്ങളുടെ ഏരിയയിൽ", last_b: "ആദ്യം ചേരൂ.", last_s: "കൂടുതൽ വീടുകൾ ചേർന്നാൽ അവിടെ വേഗം തുടങ്ങും.",
+      how1: "നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ.", how1s: "ഫോണിൽ 20 സെക്കൻഡ് മതി.",
       how2: "നിങ്ങൾക്ക് വിശ്വാസമുള്ള കടകൾ പറയൂ.", how2s: "നിങ്ങളുടെ മീൻകട, ഇറച്ചിക്കട, പച്ചക്കറിക്കട — അവരെ ഞങ്ങൾ കൊണ്ടുവരാം.",
       how3: "ലക്ഷ്യം എത്തിയാൽ ഞങ്ങൾ തുടങ്ങും.", how3s: "ആദ്യം വാട്സ്ആപ്പിൽ അറിയിക്കും. ഫ്രഷ് ആയി വീട്ടുപടിക്കൽ.",
-      board_tag: "കേരളത്തിന്റെ ഇഷ്ടങ്ങൾ", form_t: "ലിസ്റ്റിൽ ചേരൂ", form_q: "20 സെക്കൻഡ്",
+      form_t: "ലിസ്റ്റിൽ ചേരൂ", form_q: "20 സെക്കൻഡ്",
       trust1: "ആപ്പ് വേണ്ട", trust2: "OTP വേണ്ട", trust3: "എപ്പോഴും നിർത്താം", made: "കേരളത്തിൽ നിർമ്മിച്ചത്",
       f_wa: "വാട്സ്ആപ്പ്", f_privacy: "സ്വകാര്യത"
     }
   };
 
   var ROLES = ["customer", "shop", "rider"];
-  var HERO = { customer: ["/img/stage-door.webp", "50% 40%"], shop: ["/img/weighing.webp", "50% 30%"], rider: ["/img/rider.webp", "55% 30%"] };
+  // where each district sits on /img/home/kerala.svg, in % (the same numbers as home.js)
+  var MAP = { thiruvananthapuram: [80.5, 93.4], kollam: [68, 85.4], pathanamthitta: [74.8, 77.3], alappuzha: [58.6, 72.1], kottayam: [65, 70.2], idukki: [81.6, 64.5], ernakulam: [57.1, 61.7],
+    thrissur: [53, 49.7], palakkad: [69.5, 44.3], malappuram: [48.1, 38.7], kozhikode: [37.6, 33.9], wayanad: [48.1, 26.3], kannur: [22.6, 20.6], kasaragod: [8.3, 7] };
   var $ = function (id) { return document.getElementById(id); };
   var qsa = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var qs = new URLSearchParams(location.search);
@@ -282,21 +292,49 @@
     qsa("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)); });
     qsa("[data-t]").forEach(function (el) { el.textContent = t(el.dataset.t); });
     qsa("[data-ph]").forEach(function (el) { el.placeholder = t(el.dataset.ph); });
-    $("h1").textContent = t("h1_" + state.role);
-    var hero = HERO[state.role], img = $("heroImg");
-    if (img.getAttribute("src") !== hero[0]) { img.setAttribute("src", hero[0]); }
-    img.style.objectPosition = hero[1];
+    $("h1a").textContent = t("h1_" + state.role); $("h1b").textContent = t("h1b_" + state.role);
+    turnTable();
+    $("s2").textContent = tr("s2");
+    ["how1", "how1s", "how2", "how2s", "how3", "how3s"].forEach(function (k) { $(k).textContent = tr(k); });
     $("lede").textContent = t("lede_" + state.role);
     $("pay").hidden = state.role !== "rider";
     $("pill").textContent = state.pillName ? t("coming_to", { name: state.pillName }) : t("coming_kerala");
-    $("submit").textContent = state.sending ? t("sending") : ctaText();
+    renderCta();
     $("form").querySelector("h2").textContent = state.fb ? t("fb_form_t") : t("form_t");
+    $("form").classList.toggle("is-fb", state.fb);
     renderFb();
     document.title = state.lang === "ml" ? "FrescoKart: നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ" : "FrescoKart: join the list for your place";
     fillDistricts();
     renderLoc();
     renderRace();
     if (state.lead) { showDone(); renderMore(); }
+  }
+
+  // the text for this role when it has its own ("s2_shop"), or the common one
+  function tr(key) { var k = key + "_" + state.role; return T.en[k] != null ? t(k) : t(key); }
+
+  // the round table at the top brings the home, the shop or the rider to the front, by the shorter way round
+  var turn = 0;
+  function turnTable() {
+    var role = (state.lead && state.lead.role) || state.role, to = -120 * ROLES.indexOf(role);
+    document.body.dataset.role = role;
+    while (to - turn > 180) to -= 360;
+    while (to - turn < -180) to += 360;
+    turn = to;
+    $("ttIn").style.setProperty("--a", turn + "deg");
+  }
+
+  function renderCta() {
+    $("submit_t").textContent = state.sending ? t("sending") : ctaText();
+    qsa(".cta-t").forEach(function (el) { el.textContent = state.lead ? $("share_text").textContent : ctaText(); });
+  }
+
+  // the three small bars by the title: who you are, where, and the number
+  function syncSteps() {
+    var phone = !!cleanPhone($("phone").value), on = [true, !!state.loc, phone && $("consent").checked];
+    qsa("#steps i").forEach(function (el, i) { el.classList.toggle("on", on[i]); });
+    $("phone").parentNode.classList.toggle("good", phone);
+    $("submit").classList.toggle("ready", on[1] && on[2]);
   }
 
   function ctaText() { return state.fb && state.role === "customer" ? t("fb_cta") : t("cta_" + state.role); }
@@ -417,6 +455,7 @@
     var L = state.loc;
     $("locPick").hidden = !!L;
     $("locChosen").hidden = !L;
+    syncSteps();
     if (!L) return;
     $("locName").textContent = L.place;
     $("locSub").textContent = L.pin ? t("area_sub", { area: zoneName(L.pin) || L.place, pin: L.pin, district: dName(L.district) })
@@ -443,16 +482,19 @@
   // ---------- the Kerala race ----------
   function renderRace() {
     var b = state.board, list = $("raceList"), rd = state.raceD, rdn = rd ? dName(rd) : "";
-    $("race_t").textContent = rdn ? t("race_t_d", { d: rdn }) : t("race_t");
+    $("race_a").textContent = rdn ? t("race_t_d", { d: rdn }) : t("race_t"); $("race_b").textContent = t("race_b");
     $("race_s").textContent = rdn ? t("race_s_d", { d: rdn }) : t("race_s");
     $("race_empty").textContent = rdn ? t("race_empty_d", { d: rdn }) : t("race_empty");
     if (!b) return;
-    var top = b.zones.filter(function (z) { return z[3] > 0 && (!rd || z[2] === rd); }).slice(0, 10);  // the race is about homes
+    var mine = (state.loc && state.loc.pin) || (state.lead && state.lead.pin) || "";
+    var ranked = b.zones.filter(function (z) { return z[3] > 0 && (!rd || z[2] === rd); });  // the race is about homes
+    var top = ranked.filter(function (z, i) { return i < 5 || z[0] === mine; });               // the first five, and yours wherever it stands
+    renderPins();
     list.hidden = !top.length; $("raceEmpty").hidden = !!top.length;
-    list.innerHTML = top.map(function (z, i) {
+    list.innerHTML = top.map(function (z) {
       var target = (b.targets && b.targets[z[0]]) || b.default_target, pct = Math.min(100, Math.round(z[3] / target * 100));
-      return '<li' + (state.loc && state.loc.pin === z[0] ? ' class="me"' : "") + '><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(z[1]) +
-        " <small>" + esc(dName(z[2]) || z[2]) + " · " + z[0] + '</small></span><span class="ct">' + z[3] + " / " + target +
+      return '<li' + (z[0] === mine ? ' class="me"' : "") + '><span class="rk">' + (ranked.indexOf(z) + 1) + '</span><span class="nm">' + esc(z[1]) +
+        ' <small><span class="dn">' + esc(dName(z[2]) || z[2]) + " · </span>" + z[0] + '</small></span><span class="ct">' + z[3] + " / " + target +
         '</span><span class="bar"><i style="width:' + pct + '%"></i></span></li>';
     }).join("");
     if (!IDX) return;
@@ -460,6 +502,17 @@
     var max = Math.max(1, rows[0] ? rows[0].n : 1);
     $("distList").innerHTML = rows.map(function (r) {
       return '<div class="distrow"><span>' + esc(state.lang === "ml" ? r.d.ml : r.d.name) + '</span><span class="bar"><i style="width:' + Math.round(r.n / max * 100) + '%"></i></span><span class="dn">' + r.n + "</span></div>";
+    }).join("");
+  }
+
+  // a pin on the map for every district with people on the list; the darker label is yours, or the one in front
+  function renderPins() {
+    var by = {};
+    state.board.zones.forEach(function (z) { var d = by[z[2]] = by[z[2]] || { id: z[2], h: 0, r: 0 }; d.h += z[3] || 0; d.r += z[5] || 0; });
+    var ds = Object.keys(by).map(function (k) { return by[k]; }).filter(function (d) { return MAP[d.id] && d.h + d.r > 0; }).sort(function (a, c) { return c.h - a.h || c.r - a.r; });
+    var own = (state.loc && state.loc.district) || (state.lead && state.lead.district) || state.fbDistrict, me = by[own] && MAP[own] ? own : (ds[0] || {}).id;
+    $("mapPins").innerHTML = ds.map(function (d) {
+      return '<div class="mp' + (d.id === me ? " top" : "") + '" style="left:' + MAP[d.id][0] + "%;top:" + MAP[d.id][1] + '%"><img src="/img/home/pin.webp" alt="" width="240" height="385"><span>' + esc(dName(d.id) || d.id) + "</span></div>";
     }).join("");
   }
 
@@ -497,11 +550,11 @@
       if (z) state.loc = { district: z.d, pin: z.pin, place: $("pinOther").value.trim(), typed: true };
     }
     var phone = cleanPhone($("phone").value), ok = true;
-    if (!state.loc) { showErr("e_area", "e_area"); ok = false; }
+    if (!state.loc) { showErr("e_area", state.role === "shop" ? "e_area_shop" : "e_area"); ok = false; }
     if (!phone) { showErr("e_phone", "e_phone"); ok = false; }
     if (!$("consent").checked) { showErr("e_consent", "e_consent"); ok = false; }
     if (!ok) { var first = document.querySelector(".err:not([hidden])"); if (first) first.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-    state.sending = true; $("submit").disabled = true; $("submit").textContent = t("sending");
+    state.sending = true; $("submit").disabled = true; renderCta();
     api("join", {
       role: state.role, district: state.loc.district, pin: state.loc.pin, place: state.loc.place, phone: phone,
       name: $("name").value.trim(), consent: true, lang: state.lang, ref: attr.ref, src: attr.src, utm: attr.utm, hp: $("hp").value
@@ -523,7 +576,7 @@
       else if (j.error === "consent") showErr("e_consent", "e_consent");
       else showErr("e_form", "e_net");
     }).catch(function () { showErr("e_form", "e_net"); })
-      .then(function () { state.sending = false; $("submit").disabled = false; $("submit").textContent = ctaText(); });
+      .then(function () { state.sending = false; $("submit").disabled = false; renderCta(); });
   }
 
   // ---------- after joining ----------
@@ -544,6 +597,7 @@
     $("share").href = "https://wa.me/?text=" + encodeURIComponent(L.code ? t("share_" + role, { area: area, link: link }) : t("share_generic", { link: link }));
     $("share_text").textContent = t("share_btn_" + (L.code ? role : "customer"));
     $("mylink").textContent = link.replace(/^https?:\/\//, "");
+    turnTable(); renderCta();
     var prog = $("d_prog"), g = $("group");
     if (L.already && !L.code) {
       $("d_title").textContent = t("already_t");
@@ -555,6 +609,8 @@
     $("d_title").textContent = t(role === "shop" ? "j_shop" : role === "rider" ? "j_rider" : "j_title");
     $("d_sub").textContent = role === "customer" && L.pin ? t("j_home", { n: L.pos, place: place, district: district })
       : role === "customer" ? t("d_other", { area: place }) : t("j_where", { place: place, district: district });
+    var dn = IDX && IDX.dById[L.district];
+    if (dn && place === dn.name) $("d_sub").textContent = $("d_sub").textContent.replace(place + ", " + district, district);  // not "Kollam, Kollam"
     prog.hidden = !L.target;
     if (L.target) {
       $("d_lbl").textContent = t("p_" + role, { area: area });
@@ -567,7 +623,7 @@
       $("d_left").textContent = role !== "customer" ? t(role === "shop" ? "d_shop_sub" : "d_rider_sub")
         : L.count >= L.target ? t("p_reached") : t("p_left", { r: L.target - L.count });
     }
-    $("brought").textContent = L.referrals > 1 ? t("brought", { n: L.referrals }) : L.referrals === 1 ? t("brought1") : t("brought0", { area: area || place });
+    $("brought").textContent = L.referrals > 1 ? t("brought", { n: L.referrals }) : L.referrals === 1 ? t("brought1") : role === "customer" ? t("brought0", { area: area || place }) : "";  // only homes move a place up
     g.hidden = false;
     if (L.group) {
       g.href = L.group;
@@ -698,8 +754,11 @@
     if (lb) { state.lang = lb.dataset.lang; lsSet("fkj-lang", state.lang); applyText(); }
   });
   document.addEventListener("change", function (e) {
-    if (e.target.name === "role") { state.role = e.target.value; syncOn(); applyText(); }
+    if (e.target.name === "role") { state.role = e.target.value; clearErrs(); syncOn(); applyText(); }
+    if (e.target.id === "consent") { syncSteps(); if (e.target.checked) showErr("e_consent", null); }
   });
+  $("phone").addEventListener("input", function () { syncSteps(); if (cleanPhone(this.value)) showErr("e_phone", null); });
+  // (the box takes 8 characters so a PIN pasted as "691 001" keeps its last digit)
   $("pin").addEventListener("input", function () {
     var v = this.value.replace(/\D/g, "").slice(0, 6);
     if (v !== this.value) this.value = v;
@@ -725,6 +784,16 @@
     this.hidden = true; $("form").hidden = false;
     $("form").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+  // the last button on the page and the floating one: back to the first box still empty, or to the invite once joined
+  qsa("[data-top]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (state.lead) { $("share").click(); return; }
+      if (state.fb && $("form").hidden) $("fb_mine").click();
+      var el = !state.loc ? $("locPick") : $("phone").closest(".step");
+      (state.loc || state.role === "customer" ? el.closest(".step") : el).scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(function () { (state.loc ? $("phone") : $("pin")).focus({ preventScroll: true }); }, 500);
+    });
+  });
   $("more_save").addEventListener("click", saveMore);
   $("more_open").addEventListener("click", function () {
     $("more_form").hidden = false; renderMore(); renderMoreState();
@@ -734,7 +803,7 @@
     lsSet("fkj-lead", null); state.lead = null; document.body.classList.remove("joined"); $("more_form").hidden = true;
     $("form").hidden = false; $("done").hidden = true; $("more").hidden = true; $("again_wrap").hidden = true;
     $("phone").value = ""; $("name").value = ""; $("consent").checked = false;
-    loadBoard();
+    applyText(); loadBoard();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
