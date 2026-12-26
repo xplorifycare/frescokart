@@ -1,0 +1,7 @@
+# Search engines and AI assistants are welcome.
+User-agent: *
+Allow: /api/d/board
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://frescokart.vercel.app/sitemap.xml

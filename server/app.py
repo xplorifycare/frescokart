@@ -103,7 +103,7 @@ STATIC_TYPES = {
     ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
     ".txt": "text/plain; charset=utf-8", ".webp": "image/webp", ".png": "image/png",
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml",
-    ".ico": "image/x-icon", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
+    ".ico": "image/x-icon", ".xml": "application/xml; charset=utf-8", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 }
 NO_CACHE_TYPES = {".html", ".js", ".css", ".webmanifest"}  # the app's code must update as soon as it changes
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "

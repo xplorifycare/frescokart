@@ -10,6 +10,11 @@
       "permanent": false
     },
     {
+      "source": "/ml",
+      "destination": "/ml/",
+      "permanent": false
+    },
+    {
       "source": "/join",
       "destination": "/join/",
       "permanent": false
@@ -101,6 +106,15 @@
     },
     {
       "source": "/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/ml/",
       "headers": [
         {
           "key": "Content-Security-Policy",

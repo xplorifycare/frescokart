@@ -7,7 +7,7 @@
 
   var T = {
     en: {
-      title: "FrescoKart: your nearby shops, in your phone", skip: "Skip to content",
+      title: "FrescoKart | Fish, meat & groceries from nearby Kerala shops", skip: "Skip to content",
       n_shops: "Shops", n_how: "How it works", n_race: "Your place", n_work: "Earn with us",
       cta_short: "Join the list", cta_bar: "Join the list for your area", pill: "Coming soon across Kerala",
       h1a: "Your nearby shops,", h1b: "in your phone.",
@@ -52,6 +52,12 @@
       q3: "Which shops will be on it?",
       a3: "The ones you already buy from. Tell us their names when you join, and we invite them first.",
       q4: "Can I still order fish kits?",
+      q5: "What is FrescoKart?",
+      a5: "FrescoKart is a marketplace of nearby shops in Kerala. You order fish, meat, vegetables and groceries from several shops near you in one order, and one local rider brings it all to your door. We're getting ready to launch, and you can join the list now.",
+      q6: "Which places in Kerala will it cover?",
+      a6: "You can join from any PIN code in all 14 districts. We start first where the most people join.",
+      q7: "Can I deliver or sell with FrescoKart?",
+      a7: "Yes, you can register now. Riders will earn ₹40 for each trip up to 8 km and keep 100% of tips. Shops register free, and we bring the customers and the delivery.",
       a4: "Not right now. We're starting with your nearby shops; our ready-to-cook kits come back later in the same app.",
       f_app: "Get the app",
       f_wa: "WhatsApp us",
@@ -59,7 +65,7 @@
       made: "Made in Kerala"
     },
     ml: {
-      title: "FrescoKart: അടുത്തുള്ള കടകൾ, ഇനി നിങ്ങളുടെ ഫോണിൽ", skip: "ഉള്ളടക്കത്തിലേക്ക്",
+      title: "FrescoKart | അടുത്തുള്ള കടകളിലെ മീൻ, ഇറച്ചി, പച്ചക്കറി വീട്ടിൽ", skip: "ഉള്ളടക്കത്തിലേക്ക്",
       n_shops: "കടകൾ", n_how: "എങ്ങനെ", n_race: "നിങ്ങളുടെ സ്ഥലം", n_work: "വരുമാനം",
       cta_short: "ലിസ്റ്റിൽ ചേരൂ", cta_bar: "ലിസ്റ്റിൽ ചേരൂ", pill: "കേരളത്തിൽ ഉടൻ",
       h1a: "അടുത്തുള്ള കടകൾ,", h1b: "ഇനി നിങ്ങളുടെ ഫോണിൽ.",
@@ -104,6 +110,12 @@
       q3: "ഏതൊക്കെ കടകൾ ഉണ്ടാകും?",
       a3: "നിങ്ങൾ ഇപ്പോൾ വാങ്ങുന്ന കടകൾ തന്നെ. ചേരുമ്പോൾ അവയുടെ പേര് പറയൂ, അവരെ ആദ്യം ക്ഷണിക്കാം.",
       q4: "ഫിഷ് കിറ്റുകൾ ഇപ്പോൾ ഓർഡർ ചെയ്യാമോ?",
+      q5: "എന്താണ് FrescoKart?",
+      a5: "കേരളത്തിലെ അടുത്തുള്ള കടകളെ ഒരുമിച്ചു കൊണ്ടുവരുന്ന ഓൺലൈൻ മാർക്കറ്റാണ് FrescoKart. പല കടകളിലെ മീനും ഇറച്ചിയും പച്ചക്കറിയും പലചരക്കും ഒറ്റ ഓർഡറിൽ വാങ്ങാം, ഒരു റൈഡർ എല്ലാം വീട്ടിലെത്തിക്കും. ഉടൻ തുടങ്ങും, ഇപ്പോൾ ലിസ്റ്റിൽ ചേരാം.",
+      q6: "കേരളത്തിൽ എവിടെയൊക്കെ ഉണ്ടാകും?",
+      a6: "14 ജില്ലകളിൽ ഏത് പിൻ കോഡിൽ നിന്നും ചേരാം. കൂടുതൽ പേർ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
+      q7: "റൈഡറായോ കടയുടമയായോ ചേരാമോ?",
+      a7: "ചേരാം, ഇപ്പോൾ രജിസ്റ്റർ ചെയ്യാം. റൈഡർമാർക്ക് 8 കി.മീ. വരെ ഓരോ ട്രിപ്പിനും ₹40, ടിപ്പ് മുഴുവൻ സ്വന്തം. കടകൾക്ക് രജിസ്ട്രേഷൻ സൗജന്യം; കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ കൊണ്ടുവരും.",
       a4: "ഇപ്പോൾ ഇല്ല. ആദ്യം അടുത്തുള്ള കടകളുമായാണ് തുടങ്ങുന്നത്; ഞങ്ങളുടെ റെഡി-ടു-കുക്ക് കിറ്റുകൾ പിന്നീട് ഇതേ ആപ്പിൽ തിരിച്ചുവരും.",
       f_app: "ആപ്പ്",
       f_wa: "വാട്സ്ആപ്പ്",
@@ -132,7 +144,8 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   // ---------- language, links, PIN box ----------
-  var langQ = qs.get("lang");
+  // /ml/ is this same page with the Malayalam words already in it (written by build_search.py), so it can be found in search
+  var langQ = qs.get("lang") || (/^\/ml\//.test(location.pathname) ? "ml" : "");
   var lang = (langQ === "ml" || langQ === "en") ? langQ : (lsGet("fkj-lang") || (/^ml\b/i.test(navigator.language || "") ? "ml" : "en"));
   if (lang !== "ml" && lang !== "en") lang = "en";
   // a tagged link to this page (a QR poster, a bio link) keeps its tag on the way to the join page
@@ -156,6 +169,7 @@
     all("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
     all("[data-tp]").forEach(function (el) { el.placeholder = t(el.getAttribute("data-tp")); });
     all("[data-join]").forEach(function (a) { a.href = joinUrl(a.getAttribute("data-join"), a.getAttribute("data-role")); });
+    all("a.brand").forEach(function (a) { a.href = lang === "ml" ? "/ml/" : "/"; });
     document.title = t("title");
     renderRace();
   }
@@ -165,6 +179,8 @@
     if (!b) return;
     lang = b.getAttribute("data-lang");
     lsSet("fkj-lang", lang);
+    qs.delete("lang");
+    if (history.replaceState) history.replaceState(null, "", (lang === "ml" ? "/ml/" : "/") + (qs.toString() ? "?" + qs : "") + location.hash);
     apply();
     measure();
   });

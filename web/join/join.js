@@ -303,7 +303,7 @@
     $("form").querySelector("h2").textContent = state.fb ? t("fb_form_t") : t("form_t");
     $("form").classList.toggle("is-fb", state.fb);
     renderFb();
-    document.title = state.lang === "ml" ? "FrescoKart: നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ" : "FrescoKart: join the list for your place";
+    document.title = state.lang === "ml" ? "FrescoKart: നിങ്ങളുടെ സ്ഥലത്തിന്റെ ലിസ്റ്റിൽ ചേരൂ" : "Join FrescoKart | Free sign-up for homes, shops and riders";
     fillDistricts();
     renderLoc();
     renderRace();
