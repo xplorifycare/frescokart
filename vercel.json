@@ -8,7 +8,7 @@
       "source": "/:path((?!api/|google3b4f3a8c2e302a3b\\.html).*)",
       "has": [{ "type": "host", "value": "frescokart.vercel.app" }],
       "destination": "https://frescokart.com/:path*",
-      "permanent": false
+      "permanent": true
     },
     {
       "source": "/app",
