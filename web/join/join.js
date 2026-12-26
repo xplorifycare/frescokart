@@ -458,8 +458,12 @@
     syncSteps();
     if (!L) return;
     $("locName").textContent = L.place;
-    $("locSub").textContent = L.pin ? t("area_sub", { area: zoneName(L.pin) || L.place, pin: L.pin, district: dName(L.district) })
-      : t("typed_sub", { district: dName(L.district) });
+    var zone = zoneName(L.pin) || L.place, dist = IDX && IDX.dById[L.district];
+    $("locSub").textContent = !L.pin ? t("typed_sub", { district: dName(L.district) })
+      : t("area_sub", { area: zone, pin: L.pin, district: dName(L.district) }).split(" · ")  // area, PIN, district; without repeating the name above
+        .filter(function (x, i) { return i === 1 || (i === 0 ? zone !== L.place : !(dist && (dist.name === L.place || dist.name === zone))); }).join(" · ");
+    // the letters shrink for a long word (Thiruvananthapuram), so it never breaks in the middle
+    $("locName").style.setProperty("--len", Math.max.apply(null, L.place.split(/[\s-]+/).map(function (w) { return w.length; })) || 1);
     var target = targetFor(state.role, L.pin), meter = $("locMeter");
     meter.hidden = !target;
     if (target) {
