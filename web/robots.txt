@@ -4,4 +4,4 @@ Allow: /api/d/board
 Disallow: /api/
 Disallow: /admin
 
-Sitemap: https://frescokart.vercel.app/sitemap.xml
+Sitemap: https://frescokart.com/sitemap.xml

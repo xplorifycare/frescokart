@@ -1,9 +1,9 @@
 # FrescoKart
 
-**[FrescoKart](https://frescokart.vercel.app) is a marketplace of nearby shops in Kerala, India.** People order fish, meat, vegetables and groceries from several shops near them in one order, and one local rider delivers it all. It is getting ready to launch, place by place, and homes, shop owners and riders can join the list for their area.
+**[FrescoKart](https://frescokart.com) is a marketplace of nearby shops in Kerala, India.** People order fish, meat, vegetables and groceries from several shops near them in one order, and one local rider delivers it all. It is getting ready to launch, place by place, and homes, shop owners and riders can join the list for their area.
 
-- Website: <https://frescokart.vercel.app> (Malayalam: <https://frescokart.vercel.app/ml/>)
-- Join the list: <https://frescokart.vercel.app/join/>
+- Website: <https://frescokart.com> (Malayalam: <https://frescokart.com/ml/>)
+- Join the list: <https://frescokart.com/join/>
 - Instagram: [@frescokart](https://www.instagram.com/frescokart) · Facebook: [frescokart.india](https://www.facebook.com/frescokart.india)
 
 This repository holds the website and its server. Before launch, every button on the home page leads to the waiting list at `/join/`. Sign-ups and orders are saved on a server and read on password-protected admin pages. The page of an earlier service (ready-to-cook kits, paused) is kept unpublished as `frescokart-landing.html`.
@@ -46,7 +46,7 @@ On Vercel the page and the API live in one project. The data is kept in a Postgr
 5. **Add the database.** Open the project, go to Storage, create a Neon (Postgres) database, then Connect Project and tick Development, Preview and Production. Vercel adds `DATABASE_URL` for you.
 6. **Redeploy** so the new settings are used: Deployments, the latest one, the three-dot menu, Redeploy.
 7. **Check it.** Open `https://your-project.vercel.app/api/health?deep=1`. You should see `{"ok": true, "db": "postgres"}`. Place a test order on the site, then open `/admin` (user `admin`) and look for it.
-8. **Add your domain** under Settings, Domains, and point your ads at it.
+8. **Add your domain** under Settings, Domains, and point your ads at it. The live site is at <https://frescokart.com>; `vercel.json` forwards the old `frescokart.vercel.app` pages there, except `/api/`, which the lead sheet's script still calls at the old address.
 
 Until a database is connected, `/api/health` says so and the page quietly falls back to opening WhatsApp with the order written out, so nothing breaks.
 

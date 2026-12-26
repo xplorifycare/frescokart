@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://frescokart.vercel.app/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://frescokart.vercel.app/"/>
-    <xhtml:link rel="alternate" hreflang="ml" href="https://frescokart.vercel.app/ml/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://frescokart.vercel.app/"/>
+    <loc>https://frescokart.com/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://frescokart.com/"/>
+    <xhtml:link rel="alternate" hreflang="ml" href="https://frescokart.com/ml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://frescokart.com/"/>
   </url>
   <url>
-    <loc>https://frescokart.vercel.app/ml/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://frescokart.vercel.app/"/>
-    <xhtml:link rel="alternate" hreflang="ml" href="https://frescokart.vercel.app/ml/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://frescokart.vercel.app/"/>
+    <loc>https://frescokart.com/ml/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://frescokart.com/"/>
+    <xhtml:link rel="alternate" hreflang="ml" href="https://frescokart.com/ml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://frescokart.com/"/>
   </url>
   <url>
-    <loc>https://frescokart.vercel.app/join/</loc>
+    <loc>https://frescokart.com/join/</loc>
   </url>
 </urlset>
