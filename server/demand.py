@@ -872,33 +872,42 @@ def dashboard(core, f):
         p = by_code.get(r["referred_by"])
         r["ref_name"] = (p["name"] or p["phone"]) if p else ""
         r["referrals"] = refs.get(r["code"], 0)
-    sel = rows
-    if f.get("role") in ROLES:
-        sel = [r for r in sel if r["role"] == f["role"]]
-    if f.get("district"):
-        sel = [r for r in sel if r["district"] == f["district"]]
-    if f.get("zone"):
-        sel = [r for r in sel if r["zone"] == f["zone"]]
-    if f.get("status") in STATUSES:
-        sel = [r for r in sel if r["status"] == f["status"]]
-    elif f.get("status") != "all":
-        sel = [r for r in sel if r["status"] != "spam"]
     needle = str(f.get("q") or "").strip().lower()
+
+    def match(r, skip=""):  # skip="role" or "status" leaves that filter out, to count what each tab would show
+        if skip != "role" and f.get("role") in ROLES and r["role"] != f["role"]:
+            return False
+        if (f.get("district") and r["district"] != f["district"]) or (f.get("zone") and r["zone"] != f["zone"]):
+            return False
+        if skip != "status" and f.get("status") != "all":
+            if (r["status"] != f["status"]) if f.get("status") in STATUSES else r["status"] == "spam":
+                return False
+        return not needle or needle in r["hay"]
+
     if needle:
-        sel = [r for r in sel if needle in " ".join([r["name"], r["phone"], r["place"], r["zone_name"], r["pin"], r["flat"], r["src"],
-                                                      r["note"], json.dumps(r["extra"], ensure_ascii=False)]).lower()]
+        for r in rows:
+            r["hay"] = " ".join([r["name"], r["phone"], r["place"], r["zone_name"], r["pin"], r["flat"], r["src"], r["note"],
+                                 json.dumps(r["extra"], ensure_ascii=False)]).lower()
+    sel = [r for r in rows if match(r)]
+    by_status = [r for r in rows if match(r, "status")]
+    tabs = {"status": {st: count(by_status, status=st) for st in STATUSES}, "role": {ro: count([r for r in rows if match(r, "role")], role=ro) for ro in ROLES}}
+    todo = [r for r in rows if r["status"] == "new"]  # nobody has said hello to these yet; newest first
     try:
         limit = max(20, min(1000, int(f.get("limit") or 200)))
     except (TypeError, ValueError):
         limit = 200
     shown = sel[:limit]
-    for r in shown:  # admin only: lets the page build each person's private "my place" link
+    for r in rows:
+        r.pop("hay", None)
+    for r in shown + todo[:5]:  # admin only: lets the page build each person's private "my place" link
         r["t"] = _token(core, r["id"])
         r["group"] = _group(s, r["role"], r)  # their area's WhatsApp group, for the welcome message
     return 200, {"ok": True, "now": core.now_iso(), "settings": _public_settings(s), "kpis": kpis, "districts": districts,
                  "zones": top_zones, "typed": sorted(typed.values(), key=lambda x: -(x["customer"] + x["shop"] + x["rider"]))[:25],
                  "days": days, "sources": sorted(srcs.values(), key=lambda e: -(e["customer"] + e["shop"] + e["rider"] + e["visits"] / 1000)),
-                 "shops": shops, "referrers": referrers, "leads": shown, "matched": len(sel),
+                 "shops": shops, "referrers": referrers, "leads": shown, "matched": len(sel), "tabs": tabs,
+                 "todo": {"n": len(todo), "roles": {ro: count(todo, role=ro) for ro in ROLES},
+                          "oldest": min((r["created_at"] for r in todo), default=""), "leads": todo[:5]},
                  "telegram": {"token": bool(TG_TOKEN), "chat": bool(_tg_chat(s)), "summary_sent_today": bool(summary_sent),
                               "cron_secret": bool(CRON_SECRET)},
                  "sheet": {"key": sheet.get("key") or "", "last_at": sheet.get("last_at") or "", "last": sheet.get("last") or {},
@@ -1127,7 +1136,8 @@ def render_admin(core):
 def admin(h, core, method, sub):
     """Entry point from app.py for /admin/leads/<sub>, after the password check."""
     if sub == "" and method in ("GET", "HEAD"):
-        csp = core.ADMIN_CSP.replace("default-src 'none';", "default-src 'none'; img-src data:;")  # QR codes are data: images
+        csp = (core.ADMIN_CSP.replace("default-src 'none';", "default-src 'none'; img-src 'self' data:; font-src https://fonts.gstatic.com;")
+               .replace("style-src 'unsafe-inline'", "style-src 'unsafe-inline' https://fonts.googleapis.com"))  # QR codes are data: images
         return h.send_bytes(200, "text/html; charset=utf-8", render_admin(core).encode("utf-8"), method == "HEAD", csp=csp)
     if sub == "export.csv" and method in ("GET", "HEAD"):
         name = "frescokart-signups-%s.csv" % _today_ist()
