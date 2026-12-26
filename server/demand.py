@@ -276,11 +276,11 @@ def _place(c, lead):
 
 
 def _rank(c, lead):
-    """The area's place in the Kerala race (customers on the list), 1 = most."""
+    """The area's place in the Kerala race (homes, shops and riders together), 1 = most."""
     if not lead["pin"]:
         return None
-    mine = c.execute("SELECT COUNT(*) FROM d_leads WHERE role='customer' AND zone=? AND status!='spam'", (lead["zone"],)).fetchone()[0]
-    ahead = c.execute("SELECT COUNT(*) FROM (SELECT zone FROM d_leads WHERE role='customer' AND status!='spam' AND pin<>'' "
+    mine = c.execute("SELECT COUNT(*) FROM d_leads WHERE zone=? AND status!='spam'", (lead["zone"],)).fetchone()[0]
+    ahead = c.execute("SELECT COUNT(*) FROM (SELECT zone FROM d_leads WHERE status!='spam' AND pin<>'' "
                       "GROUP BY zone HAVING COUNT(*)>?) t", (mine,)).fetchone()[0]
     return ahead + 1
 
@@ -404,7 +404,7 @@ def board(core, q=None):
     total = {role: sum(v[i] for v in districts.values()) for i, role in enumerate(ROLES)}
     # [pin, name, district, customers, shops, riders] for every area with at least one sign-up
     out = [[pin, ZONES[pin]["name"], ZONES[pin]["district"], c_, sh, ri] for pin, c_, sh, ri in zones.values() if pin in ZONES]
-    out.sort(key=lambda z: (-z[3], -(z[4] + z[5])))
+    out.sort(key=lambda z: (-(z[3] + z[4] + z[5]), -z[3]))  # the race counts everyone, homes first when level
     reply = {"ok": True, "zones": out, "districts": districts, "total": total, "default_target": int(s["default_target"]),
              "targets": s.get("targets") or {}, "shop_target": int(s["shop_target"]), "rider_target": int(s["rider_target"]),
              "support_wa": s["support_wa"]}

@@ -249,7 +249,7 @@ body.is-ml :is(.t-bag,.t-road) h3{font-size:25px}
 @keyframes msg{0%,47%{transform:scale(0);opacity:0}54%,90%{transform:none;opacity:1}97%,100%{transform:scale(.9);opacity:0}}
 
 /* the race and the map */
-.race{background:var(--mint);overflow:hidden;display:grid}
+.race{background:var(--mint);overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr)}
 .race-l{padding:24px 20px 0;position:relative;z-index:2}
 .race .race-l h2{margin:14px 0 8px;font-size:clamp(32px,8.800vw,54px)}
 body.is-ml .race .race-l h2{font-size:clamp(25px,7vw,38px)}
@@ -257,12 +257,18 @@ body.is-ml .race .race-l h2{font-size:clamp(25px,7vw,38px)}
 .live{display:inline-flex;align-items:center;gap:8px;padding:6px 13px 6px 11px;border-radius:99px;background:#fff;font-size:13px;line-height:1.35;font-weight:700}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--orange);animation:blink 1.4s infinite}
 @keyframes blink{50%{opacity:.25}}
-.racelist{display:grid;gap:8px;margin:20px 0}
+/* everyone counts: homes green, shops orange, riders lime */
+.mixkey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;font-size:14px;line-height:1.35;font-weight:700}.mixkey:empty{display:none}
+.mixkey span{display:inline-flex;align-items:center;gap:8px}.mixkey i{width:11px;height:11px;border-radius:50%;background:var(--green)}
+.mixkey .m1,.mix .m1{background:var(--orange)}.mixkey .m2,.mix .m2{background:#86CB1E}
+.mix{display:flex;gap:2px}.mix i{flex:0 1 auto}
+.racelist{display:grid;gap:8px;margin:16px 0 20px}
 .racelist li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 16px 14px 12px;border-radius:20px;background:#fff}
 .racelist .rk{grid-row:span 2;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--mint);font:800 15px/1 var(--display)}
 .racelist li:first-child .rk{background:var(--lime)}
 .racelist .nm{font-weight:700;font-size:15.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .racelist .nm small{font-weight:600;font-size:12.500px;color:var(--muted)}
+@media (max-width:359px){.racelist .nm small{display:none}}
 .racelist .ct{font-weight:700;font-size:13.500px;font-variant-numeric:tabular-nums;color:var(--ink2)}
 .bar{grid-column:2/-1;height:7px;border-radius:9px;background:var(--mint);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:9px;background:var(--green);transform-origin:0 50%;transition:transform 1.200s var(--out)}

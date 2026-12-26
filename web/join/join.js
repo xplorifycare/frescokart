@@ -9,7 +9,7 @@
     en: {
       coming_kerala: "Coming soon across Kerala", coming_to: "Coming soon to {name}",
       h1_customer: "Your nearby shops,", h1b_customer: "at your door.",
-      lede_customer: "Fish, meat and vegetables, delivered home. The places with the most homes go first.",
+      lede_customer: "Fish, meat and vegetables, delivered home. The places with the most sign-ups go first.",
       h1_shop: "Orders from the homes", h1b_shop: "around your shop.",
       lede_shop: "We bring the customers and the delivery. Registering is free.",
       h1_rider: "Ride in your own area.", h1b_rider: "Earn from ₹40 a trip.",
@@ -23,7 +23,7 @@
       pin_which: "Which one is your place?", other_place: "Somewhere else", other_place_q: "Name of your place",
       use_typed: "Use “{q}”", change: "Change",
       area_sub: "{area} area · PIN {pin} · {district}", typed_sub: "{district} · we'll add your place",
-      unit_customer: "homes", unit_shop: "shops", unit_rider: "riders",
+      unit_customer: "homes", unit_shop: "shops", unit_rider: "riders", unit1_customer: "home", unit1_shop: "shop", unit1_rider: "rider",
       rank: "#{rank} in Kerala right now", rank0: "Be the first in this area!",
       s3: "My WhatsApp number", name_ph: "Your name (optional)",
       consent: "Send me updates on WhatsApp about FrescoKart in my area. I can stop anytime.", privacy: "Privacy",
@@ -80,7 +80,7 @@
       save: "Save answers", saved: "Thank you! We'll keep you posted.",
       again: "Sign up another number",
       race_t: "Which place gets", race_b: "FrescoKart first?", race_s: "Top places in Kerala right now",
-      race_empty: "No place on the board yet. Yours could be the first.", all_d: "All districts",
+      joined: "{n} joined", race_empty: "No place on the board yet. Yours could be the first.", all_d: "All districts",
       race_t_d: "Which part of {d} gets", race_s_d: "Top places in {d} right now",
       race_empty_d: "No place in {d} on the board yet. Yours could be the first.",
       fb_title: "You're on the {d} list!",
@@ -102,7 +102,7 @@
     ml: {
       coming_kerala: "കേരളത്തിൽ ഉടൻ", coming_to: "ഉടൻ വരുന്നു: {name}",
       h1_customer: "അടുത്തുള്ള കടകൾ,", h1b_customer: "ഇനി വീട്ടുപടിക്കൽ.",
-      lede_customer: "ഫ്രഷ് മീനും ഇറച്ചിയും പച്ചക്കറിയും വീട്ടിലെത്തും. കൂടുതൽ വീടുകൾ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
+      lede_customer: "ഫ്രഷ് മീനും ഇറച്ചിയും പച്ചക്കറിയും വീട്ടിലെത്തും. കൂടുതൽ പേർ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
       h1_shop: "ചുറ്റുമുള്ള വീടുകളിൽ നിന്ന്", h1b_shop: "കടയിലേക്ക് ഓർഡർ.",
       lede_shop: "കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ എത്തിക്കാം. രജിസ്റ്റർ ചെയ്യാൻ ഫീസില്ല.",
       h1_rider: "സ്വന്തം ഏരിയയിൽ ഓടിക്കൂ.", h1b_rider: "ട്രിപ്പിന് ₹40 മുതൽ.",
@@ -116,7 +116,7 @@
       pin_which: "ഇതിൽ ഏതാണ് നിങ്ങളുടെ സ്ഥലം?", other_place: "മറ്റൊരു സ്ഥലം", other_place_q: "സ്ഥലത്തിന്റെ പേര്",
       use_typed: "“{q}” ചേർക്കൂ", change: "മാറ്റുക",
       area_sub: "{area} ഏരിയ · പിൻ {pin} · {district}", typed_sub: "{district} · നിങ്ങളുടെ സ്ഥലം ഞങ്ങൾ ചേർക്കാം",
-      unit_customer: "വീടുകൾ", unit_shop: "കടകൾ", unit_rider: "റൈഡർമാർ",
+      unit_customer: "വീടുകൾ", unit_shop: "കടകൾ", unit_rider: "റൈഡർമാർ", unit1_customer: "വീട്", unit1_shop: "കട", unit1_rider: "റൈഡർ",
       rank: "കേരളത്തിൽ ഇപ്പോൾ #{rank}", rank0: "ഈ ഏരിയയിൽ ആദ്യം ചേരൂ!",
       s3: "വാട്സ്ആപ്പ് നമ്പർ", name_ph: "പേര് (നിർബന്ധമില്ല)",
       consent: "എന്റെ ഏരിയയിലെ FrescoKart വിവരങ്ങൾ വാട്സ്ആപ്പിൽ അയക്കാം. എപ്പോൾ വേണമെങ്കിലും നിർത്താം.", privacy: "സ്വകാര്യതാ നയം",
@@ -173,7 +173,7 @@
       save: "സേവ് ചെയ്യൂ", saved: "നന്ദി! വിവരങ്ങൾ ഞങ്ങൾ അറിയിക്കാം.",
       again: "മറ്റൊരു നമ്പർ ചേർക്കൂ",
       race_t: "FrescoKart", race_b: "ആദ്യം എവിടെ?", race_s: "ഇപ്പോൾ കേരളത്തിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
-      race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", all_d: "എല്ലാ ജില്ലകളും",
+      joined: "{n} പേർ", race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", all_d: "എല്ലാ ജില്ലകളും",
       race_t_d: "{d} ജില്ലയിൽ FrescoKart", race_s_d: "ഇപ്പോൾ {d} ജില്ലയിൽ മുന്നിലുള്ള സ്ഥലങ്ങൾ",
       race_empty_d: "{d} ജില്ലയിൽ നിന്ന് ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.",
       fb_title: "നിങ്ങൾ {d} ലിസ്റ്റിലുണ്ട്!",
@@ -280,9 +280,9 @@
   }
   function countFor(role, pin) { var z = state.zmap[pin]; return z ? z[3 + ROLES.indexOf(role)] : 0; }  // [pin, name, district, customers, shops, riders]
   function rankFor(pin) {
-    var mine = countFor("customer", pin);
+    var z0 = state.zmap[pin], mine = z0 ? all3(z0.slice(3)) : 0;
     if (!mine) return 0;
-    return 1 + ((state.board && state.board.zones) || []).filter(function (z) { return z[3] > mine; }).length;
+    return 1 + ((state.board && state.board.zones) || []).filter(function (z) { return all3(z.slice(3)) > mine; }).length;
   }
 
   // ---------- text ----------
@@ -484,6 +484,11 @@
   }
 
   // ---------- the Kerala race ----------
+  // the race counts everyone: homes, shops and riders, each with its own colour in the bar
+  function all3(a) { return (a[0] || 0) + (a[1] || 0) + (a[2] || 0); }
+  function mixBar(a, max) {
+    return '<span class="bar mix">' + a.map(function (n, i) { return n ? '<i class="m' + i + '" style="width:' + (n / max * 100).toFixed(1) + '%"></i>' : ""; }).join("") + "</span>";
+  }
   function renderRace() {
     var b = state.board, list = $("raceList"), rd = state.raceD, rdn = rd ? dName(rd) : "";
     $("race_a").textContent = rdn ? t("race_t_d", { d: rdn }) : t("race_t"); $("race_b").textContent = t("race_b");
@@ -491,29 +496,29 @@
     $("race_empty").textContent = rdn ? t("race_empty_d", { d: rdn }) : t("race_empty");
     if (!b) return;
     var mine = (state.loc && state.loc.pin) || (state.lead && state.lead.pin) || "";
-    var ranked = b.zones.filter(function (z) { return z[3] > 0 && (!rd || z[2] === rd); });  // the race is about homes
+    var ranked = b.zones.filter(function (z) { return !rd || z[2] === rd; });  // the server sends them in order
     var top = ranked.filter(function (z, i) { return i < 5 || z[0] === mine; });               // the first five, and yours wherever it stands
     renderPins();
     list.hidden = !top.length; $("raceEmpty").hidden = !!top.length;
+    var sum = [0, 1, 2].map(function (i) { return Object.keys(b.districts).reduce(function (n, d) { return n + (!rd || d === rd ? b.districts[d][i] : 0); }, 0); });
+    $("mixKey").innerHTML = ROLES.map(function (r, i) { return sum[i] ? '<span><i class="m' + i + '"></i>' + sum[i] + " " + esc(t((sum[i] === 1 ? "unit1_" : "unit_") + r)) + "</span>" : ""; }).join("");
+    var most = ranked[0] ? all3(ranked[0].slice(3)) : 1;
     list.innerHTML = top.map(function (z) {
-      var target = (b.targets && b.targets[z[0]]) || b.default_target, pct = Math.min(100, Math.round(z[3] / target * 100));
       return '<li' + (z[0] === mine ? ' class="me"' : "") + '><span class="rk">' + (ranked.indexOf(z) + 1) + '</span><span class="nm">' + esc(z[1]) +
-        ' <small><span class="dn">' + esc(dName(z[2]) || z[2]) + " · </span>" + z[0] + '</small></span><span class="ct">' + z[3] + " / " + target +
-        '</span><span class="bar"><i style="width:' + pct + '%"></i></span></li>';
+        ' <small>' + (IDX && IDX.dById[z[2]] && IDX.dById[z[2]].name === z[1] ? "" : '<span class="dn">' + esc(dName(z[2]) || z[2]) + " · </span>") + z[0] + '</small></span><span class="ct">' + esc(t("joined", { n: all3(z.slice(3)) })) + "</span>" + mixBar(z.slice(3), most) + "</li>";
     }).join("");
     if (!IDX) return;
-    var rows = IDX.districts.map(function (d) { return { d: d, n: (b.districts[d.id] || [0])[0] }; }).sort(function (a, c) { return c.n - a.n; });
+    var rows = IDX.districts.map(function (d) { var a = b.districts[d.id] || [0, 0, 0]; return { d: d, a: a, n: all3(a) }; }).sort(function (a, c) { return c.n - a.n; });
     var max = Math.max(1, rows[0] ? rows[0].n : 1);
     $("distList").innerHTML = rows.map(function (r) {
-      return '<div class="distrow"><span>' + esc(state.lang === "ml" ? r.d.ml : r.d.name) + '</span><span class="bar"><i style="width:' + Math.round(r.n / max * 100) + '%"></i></span><span class="dn">' + r.n + "</span></div>";
+      return '<div class="distrow"><span>' + esc(state.lang === "ml" ? r.d.ml : r.d.name) + '</span>' + mixBar(r.a, max) + '<span class="dn">' + r.n + "</span></div>";
     }).join("");
   }
 
   // a pin on the map for every district with people on the list; the darker label is yours, or the one in front
   function renderPins() {
-    var by = {};
-    state.board.zones.forEach(function (z) { var d = by[z[2]] = by[z[2]] || { id: z[2], h: 0, r: 0 }; d.h += z[3] || 0; d.r += z[5] || 0; });
-    var ds = Object.keys(by).map(function (k) { return by[k]; }).filter(function (d) { return MAP[d.id] && d.h + d.r > 0; }).sort(function (a, c) { return c.h - a.h || c.r - a.r; });
+    var by = state.board.districts;
+    var ds = Object.keys(by).map(function (k) { return { id: k, n: all3(by[k]) }; }).filter(function (d) { return MAP[d.id] && d.n; }).sort(function (a, c) { return c.n - a.n; });
     var own = (state.loc && state.loc.district) || (state.lead && state.lead.district) || state.fbDistrict, me = by[own] && MAP[own] ? own : (ds[0] || {}).id;
     $("mapPins").innerHTML = ds.map(function (d) {
       return '<div class="mp' + (d.id === me ? " top" : "") + '" style="left:' + MAP[d.id][0] + "%;top:" + MAP[d.id][1] + '%"><img src="/img/home/pin.webp" alt="" width="240" height="385"><span>' + esc(dName(d.id) || d.id) + "</span></div>";

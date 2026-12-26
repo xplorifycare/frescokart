@@ -32,9 +32,9 @@
       how2: "Tell us the shops you trust.", how2s: "We invite them first.",
       how3: "Your place reaches its goal, we start.", how3s: "You hear first on WhatsApp.",
       d_kollam: "Kollam", d_msg: "We're starting in your place!",
-      live: "Live now", race_a: "Which place gets", race_b: "FrescoKart first?", race_s: "The places with the most homes on the list go first.",
+      live: "Live now", race_a: "Which place gets", race_b: "FrescoKart first?", race_s: "The places with the most sign-ups go first.",
       race_empty: "No place on the board yet. Yours could be the first.", race_cta: "Add your place",
-      home1: "home", homes: "homes", rider1: "rider", riders: "riders",
+      home1: "home", homes: "homes", shop1: "shop", shops: "shops", rider1: "rider", riders: "riders", joined: "{n} joined",
       work_a: "Ride or sell", work_b: "in your own area.",
       shop_t: "Own a shop nearby?", shop_s: "Get orders from the homes around your shop. We bring the customers and the delivery. Registering is free.",
       shop_cta: "Register my shop",
@@ -84,9 +84,9 @@
       how2: "നിങ്ങൾക്ക് വിശ്വാസമുള്ള കടകൾ പറയൂ.", how2s: "അവരെ ഞങ്ങൾ ആദ്യം ക്ഷണിക്കും.",
       how3: "ലക്ഷ്യം എത്തിയാൽ ഞങ്ങൾ തുടങ്ങും.", how3s: "ആദ്യം വാട്സ്ആപ്പിൽ അറിയിക്കും.",
       d_kollam: "കൊല്ലം", d_msg: "നിങ്ങളുടെ സ്ഥലത്ത് തുടങ്ങുന്നു!",
-      live: "ഇപ്പോൾ ലൈവ്", race_a: "FrescoKart", race_b: "ആദ്യം എവിടെ?", race_s: "കൂടുതൽ വീടുകൾ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
-      race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", race_cta_bar: "ലിസ്റ്റിൽ ചേരൂ",
-      home1: "വീട്", homes: "വീടുകൾ", rider1: "റൈഡർ", riders: "റൈഡർമാർ",
+      live: "ഇപ്പോൾ ലൈവ്", race_a: "FrescoKart", race_b: "ആദ്യം എവിടെ?", race_s: "കൂടുതൽ പേർ ചേരുന്ന സ്ഥലത്ത് ആദ്യം.",
+      race_empty: "ബോർഡിൽ ഇതുവരെ ഒരു സ്ഥലവുമില്ല. ആദ്യം നിങ്ങളുടേതാകട്ടെ.", race_cta: "സ്ഥലം ചേർക്കൂ", race_cta_bar: "ലിസ്റ്റിൽ ചേരൂ",
+      home1: "വീട്", homes: "വീടുകൾ", shop1: "കട", shops: "കടകൾ", rider1: "റൈഡർ", riders: "റൈഡർമാർ", joined: "{n} പേർ",
       work_a: "റൈഡറോ കടയുടമയോ?", work_b: "സ്വന്തം ഏരിയയിൽ വരുമാനം.",
       shop_t: "നിങ്ങൾക്ക് ഒരു കടയുണ്ടോ?", shop_s: "നിങ്ങളുടെ കടയ്ക്ക് ചുറ്റുമുള്ള വീടുകളിൽ നിന്ന് ഓർഡറുകൾ. കസ്റ്റമറെയും ഡെലിവറിയും ഞങ്ങൾ എത്തിക്കാം. രജിസ്റ്റർ ചെയ്യാൻ ഫീസില്ല.",
       shop_cta: "കട രജിസ്റ്റർ ചെയ്യൂ",
@@ -188,29 +188,32 @@
   });
 
   // ---------- the live race ----------
+  // the race counts everyone: homes, shops and riders, each with its own colour in the bar
+  function all3(a) { return (a[0] || 0) + (a[1] || 0) + (a[2] || 0); }
+  function mixBar(a, max) {
+    return '<span class="bar mix">' + a.map(function (n, i) { return n ? '<i class="m' + i + '" style="width:' + (n / max * 100).toFixed(1) + '%"></i>' : ""; }).join("") + "</span>";
+  }
   function renderRace() {
     if (!board) return;
-    var top = board.zones.filter(function (z) { return z[3] > 0; }).slice(0, 5);  // [pin, name, district, homes, shops, riders]
+    var top = board.zones.slice(0, 5), most = top[0] ? all3(top[0].slice(3)) : 1;  // [pin, name, district, homes, shops, riders], most sign-ups first
     var list = $("raceList");
     list.hidden = !top.length;
     $("raceEmpty").hidden = !!top.length;
     list.innerHTML = top.map(function (z, i) {
-      var target = (board.targets && board.targets[z[0]]) || board.default_target;
-      var pct = Math.max(3, Math.min(100, Math.round(z[3] / target * 100)));
       var dn = D[z[2]] ? D[z[2]][lang === "ml" ? 1 : 0] : z[2];
       if (D[z[2]] && D[z[2]][0] === z[1]) dn = "";  // the area is the district's main town: "Kollam · 691001", not "Kollam Kollam"
       return '<li><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(z[1]) + " <small>" + (dn ? '<span class="dn">' + esc(dn) + " · </span>" : "") + z[0] +
-        '</small></span><span class="ct">' + z[3] + " / " + target + '</span><span class="bar"><i style="width:' + pct + '%"></i></span></li>';
+        '</small></span><span class="ct">' + esc(t("joined").replace("{n}", all3(z.slice(3)))) + "</span>" + mixBar(z.slice(3), most) + "</li>";
     }).join("");
-    // the map: one pin for each district that has homes or riders on the list, the four busiest with a label
-    var by = {};
-    board.zones.forEach(function (z) { var d = by[z[2]] = by[z[2]] || { id: z[2], h: 0, r: 0 }; d.h += z[3] || 0; d.r += z[5] || 0; });
-    var ds = Object.keys(by).map(function (k) { return by[k]; }).filter(function (d) { return MAP[d.id] && d.h + d.r > 0; })
-      .sort(function (a, b) { return b.h - a.h || b.r - a.r; });
+    var sum = [0, 1, 2].map(function (i) { return Object.keys(board.districts).reduce(function (n, d) { return n + board.districts[d][i]; }, 0); });
+    $("mixKey").innerHTML = [["home1", "homes"], ["shop1", "shops"], ["rider1", "riders"]].map(function (w, i) { return sum[i] ? '<span><i class="m' + i + '"></i>' + sum[i] + " " + esc(t(w[sum[i] === 1 ? 0 : 1])) + "</span>" : ""; }).join("");
+    // the map: one pin for each district with people on the list, the four busiest with a label
+    var ds = Object.keys(board.districts).map(function (k) { return { id: k, n: all3(board.districts[k]) }; }).filter(function (d) { return MAP[d.id] && d.n; })
+      .sort(function (a, b) { return b.n - a.n; });
     $("mapPins").innerHTML = ds.map(function (d, i) {
-      var m = MAP[d.id], n = d.h || d.r, w = d.h ? (n === 1 ? "home1" : "homes") : (n === 1 ? "rider1" : "riders");
+      var m = MAP[d.id];
       return '<div class="mp l' + (i ? "" : " top") + '" style="left:' + m[0] + "%;top:" + m[1] + '%"><img src="/img/home/pin.webp" alt="" width="240" height="385">' +
-        (i < 4 && D[d.id] ? "<span>" + esc(D[d.id][lang === "ml" ? 1 : 0]) + " · " + n + " " + t(w) + "</span>" : "") + "</div>";
+        (i < 4 && D[d.id] ? "<span>" + esc(D[d.id][lang === "ml" ? 1 : 0]) + " · " + d.n + "</span>" : "") + "</div>";
     }).join("");
   }
 
