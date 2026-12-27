@@ -100,7 +100,8 @@
     mute: '<path d="M4.5 9.5v5H8l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5"/>', swap: '<path d="M6 8h12l-3-3.5M18 16H6l3 3.5"/>',
     note: '<path d="M5 4.5h14v15H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
     grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25"/>',
-    share: '<path d="M12 15V4M8 7.5L12 3.5l4 4M5.5 11.5v7a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-7"/>'
+    share: '<path d="M12 15V4M8 7.5L12 3.5l4 4M5.5 11.5v7a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-7"/>',
+    heart: '<path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/>', work: '<path d="M4 8h16v11H4zM9 8V5.500h6V8M4 13h16"/>'
   };
   FK.icon = function (name, size, extra) {
     var s = size || 20, w = s >= 20 ? 2 : 2.2;

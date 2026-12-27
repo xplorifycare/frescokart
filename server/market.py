@@ -49,6 +49,7 @@ AREAS = [a.strip() for a in (os.environ.get("FK_M_AREAS") or "Edappally,Palariva
 KINDS = ("fish", "meat", "veg", "grocery")
 UNITS = ("kg", "each", "pack", "bunch")
 READY_MINS = (10, 15, 20, 30)
+MAX_TIP = 500                                      # the largest tip the app takes; every rupee of it is the rider's
 REJECT_REASONS = ("An item is out of stock", "Too busy right now", "Closing soon")
 LIMIT_ORDERS = int(os.environ.get("FK_M_LIMIT_ORDERS", "12"))   # new orders per visitor per hour
 LIMIT_STATUS = int(os.environ.get("FK_M_LIMIT_STATUS", "900"))  # live-order checks per visitor per hour
@@ -98,9 +99,10 @@ CREATE TABLE IF NOT EXISTS m_money(
   void_at TEXT, demo INTEGER NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS m_money_once ON m_money(kind, party, party_id, order_id);
 CREATE INDEX IF NOT EXISTS m_money_party ON m_money(party, party_id);
+CREATE TABLE IF NOT EXISTS m_tips(order_id INTEGER PRIMARY KEY, amount REAL NOT NULL);
 """
 SCHEMA_PG = SCHEMA_SQLITE.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY").replace(" REAL", " DOUBLE PRECISION")
-TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money")
+TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money", "m_tips")
 
 # Starting items for a new shop, by kind. Shops change prices and add their own items in the partner app.
 # The fish carry their photo here; other items find one through photo_for() below, by name.
@@ -225,6 +227,11 @@ def bad(code, message):
     return 400, {"ok": False, "error": code, "message": message}
 
 
+def tip_of(c, oid):
+    row = c.execute("SELECT amount FROM m_tips WHERE order_id=?", (oid,)).fetchone()
+    return money(row[0]) if row else 0
+
+
 def delivery_fee_for(subtotal, shop_count):
     if shop_count <= 0:
         return 0.0
@@ -315,7 +322,7 @@ def recompute(c, core, oid):
     pay = money(RIDER_TRIP_PAY + RIDER_EXTRA_PICKUP * max(0, len(live) - 1)) if live else 0
     c.execute("UPDATE m_orders SET status=?, cancel_reason=COALESCE(?, cancel_reason), subtotal=?, delivery_fee=?, total=?,"
               " rider_pay=?, updated_at=? WHERE id=?",
-              (status, reason, goods, fee, money(goods + fee), pay, core.now_iso(), oid))
+              (status, reason, goods, fee, money(goods + fee + tip_of(c, oid)), pay, core.now_iso(), oid))
 
 
 def order_detail(c, oid, viewer):
@@ -351,7 +358,7 @@ def order_detail(c, oid, viewer):
         out_shops.append(entry)
     d = {"id": oid, "ref": ref_of(oid), "status": o["status"], "created_at": o["created_at"], "updated_at": o["updated_at"],
          "area": o["area"], "pay_mode": o["pay_mode"], "subtotal": money(o["subtotal"]), "delivery_fee": money(o["delivery_fee"]),
-         "total": money(o["total"]), "cancel_reason": o["cancel_reason"] or "", "delivered_at": o["delivered_at"],
+         "tip": tip_of(c, oid), "total": money(o["total"]), "cancel_reason": o["cancel_reason"] or "", "delivered_at": o["delivered_at"],
          "rider": rider, "shops": out_shops}
     if viewer == "customer":
         d.update(code=o["code"], can_cancel=o["status"] == "placed" and not any(s["status"] != "new" for s in shops))
@@ -368,6 +375,7 @@ def order_detail(c, oid, viewer):
 #   shop   sale     the shop's share of an order, written when the rider picks it up (gross - fee = amount)
 #   shop   payout   FrescoKart paid the shop
 #   rider  trip     the rider's pay for a delivery
+#   rider  tip      the customer's tip, all of it the rider's (it is inside the cash or UPI amount too)
 #   rider  payout   FrescoKart paid the rider
 #   rider  cash     cash the rider took from a customer
 #   rider  cash_in  cash the rider handed to FrescoKart
@@ -392,6 +400,9 @@ def book(c, core):
         at = o["delivered_at"] or core.now_iso()
         rows = [("trip", rupees(o["rider_pay"] or 0)),
                 ("cash", rupees(o["cash_collected"] or o["total"])) if o["pay_mode"] == "cash" else ("upi", rupees(o["total"]))]
+        tip = rupees(tip_of(c, o["id"]))
+        if tip:
+            rows.append(("tip", tip))
         for kind, amount in rows:
             c.execute("INSERT INTO m_money(created_at,party,party_id,kind,order_id,amount,demo) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                       (at, "rider", o["rider_id"], kind, o["id"], amount, o["demo"]))
@@ -409,7 +420,7 @@ def shop_owed(c, shop_id):
 
 
 def rider_owed(c, rider_id):
-    return money(money_sum(c, "rider", rider_id, "trip") - money_sum(c, "rider", rider_id, "payout"))
+    return money(money_sum(c, "rider", rider_id, "trip") + money_sum(c, "rider", rider_id, "tip") - money_sum(c, "rider", rider_id, "payout"))
 
 
 def rider_cash(c, rider_id):
@@ -445,7 +456,7 @@ def catalog(core):
     by_shop = {}
     for it in items:
         by_shop.setdefault(it["shop_id"], []).append(item_dict(it))
-    return 200, {"ok": True, "areas": AREAS, "upi": bool(UPI_ID),
+    return 200, {"ok": True, "areas": AREAS, "upi": bool(UPI_ID), "tips": MAX_TIP,
                  "fees": {"delivery": DELIVERY_FEE, "extra_shop": EXTRA_SHOP_FEE, "free_over": FREE_DELIVERY_OVER},
                  "shops": [{"id": s["id"], "name": s["name"], "kind": s["kind"], "area": s["area"], "address": s["address"] or "",
                             "open": bool(s["is_open"]), "min_order": money(s["min_order"]), "demo": bool(s["demo"]),
@@ -471,6 +482,9 @@ def place_order(core, d, ip, ua):
         return bad("pay_mode", "Choose cash or UPI to the rider.")
     if pay_mode == "upi" and not UPI_ID:
         return bad("pay_mode", "UPI is not ready yet. Please choose cash.")
+    tip = d.get("tip") or 0
+    if type(tip) is not int or not 0 <= tip <= MAX_TIP:
+        return bad("tip", "Choose a tip from Rs 0 to Rs %d." % MAX_TIP)
     raw = d.get("items")
     if not isinstance(raw, list) or not 1 <= len(raw) <= 40:
         return bad("items", "Your basket is empty.")
@@ -513,7 +527,7 @@ def place_order(core, d, ip, ua):
             g["subtotal"] = sub
         subtotal = money(sum(g["subtotal"] for g in groups.values()))
         fee = delivery_fee_for(subtotal, len(groups))
-        total = money(subtotal + fee)
+        total = money(subtotal + fee + tip)
         recent = c.execute("SELECT id, code FROM m_orders WHERE phone=? AND total=? AND created_at>=? AND status NOT IN ('cancelled','delivered') ORDER BY id DESC LIMIT 1",
                            (phone, total, ago_utc(120))).fetchone()
         if recent:  # a double tap or a retry after a lost reply
@@ -526,6 +540,8 @@ def place_order(core, d, ip, ua):
                           (now, now, "placed", core.clean(d.get("name"), 60), phone, area, address, core.clean(d.get("notes"), 200),
                            pay_mode, subtotal, fee, total, money(RIDER_TRIP_PAY + RIDER_EXTRA_PICKUP * (len(groups) - 1)),
                            "%04d" % (1000 + secrets.randbelow(9000)), core.ip_hash(ip), core.clean(ua, 200), demo))
+        if tip:
+            c.execute("INSERT INTO m_tips(order_id,amount) VALUES(?,?)", (oid, tip))
         for shop_id, g in groups.items():
             c.execute("INSERT INTO m_order_shops(order_id,shop_id,status,pin,subtotal) VALUES(?,?,?,?,?)",
                       (oid, shop_id, "new", "%04d" % (1000 + secrets.randbelow(9000)), g["subtotal"]))
@@ -734,10 +750,10 @@ def shop_items_save(core, c, shop, d):
 
 def rider_me(c, rider):
     since = today_start_utc()
-    rows = c.execute("SELECT amount FROM m_money WHERE party='rider' AND party_id=? AND kind='trip' AND void_at IS NULL AND created_at>=?",
+    rows = c.execute("SELECT kind, amount FROM m_money WHERE party='rider' AND party_id=? AND kind IN ('trip','tip') AND void_at IS NULL AND created_at>=?",
                      (rider["id"], since)).fetchall()
     return {"id": rider["id"], "name": rider["name"], "online": bool(rider["online"]), "demo": bool(rider["demo"]),
-            "today": {"trips": len(rows), "pay": money(sum(r["amount"] for r in rows))},
+            "today": {"trips": sum(1 for r in rows if r["kind"] == "trip"), "pay": money(sum(r["amount"] for r in rows))},
             "pay_owed": rider_owed(c, rider["id"]), "cash_held": rider_cash(c, rider["id"])}  # all days, not only today
 
 
@@ -753,7 +769,7 @@ def rider_jobs(c, rider):
                            " ORDER BY id LIMIT 10", (ago_utc(6 * 3600),)).fetchall():
             d = order_detail(c, o["id"], "rider")
             live = [s for s in d["shops"] if s["status"] != "rejected"]
-            offers.append({"id": d["id"], "ref": d["ref"], "status": d["status"], "area": d["area"], "rider_pay": d["rider_pay"],
+            offers.append({"id": d["id"], "ref": d["ref"], "status": d["status"], "area": d["area"], "rider_pay": d["rider_pay"], "tip": d["tip"],
                            "pay_mode": d["pay_mode"], "total": d["total"],
                            "shops": [{"name": s["name"], "area": s["area"], "status": s["status"], "ready_mins": s["ready_mins"],
                                       "accepted_at": s["accepted_at"]} for s in live]})
@@ -1023,7 +1039,7 @@ def admin_api(core, d):
             for sid in ids:
                 c.execute("DELETE FROM m_items WHERE shop_id=?", (sid,))
             for r in c.execute("SELECT id FROM m_orders WHERE demo=1").fetchall():
-                for t in ("m_order_items", "m_order_shops"):
+                for t in ("m_order_items", "m_order_shops", "m_tips"):
                     c.execute("DELETE FROM %s WHERE order_id=?" % t, (r["id"],))
                 c.execute("DELETE FROM m_orders WHERE id=?", (r["id"],))
             c.execute("DELETE FROM m_money WHERE demo=1")
@@ -1096,7 +1112,7 @@ def render_admin(core):
                        "<td>%s</td><td class=num>Rs %s<br><span class=muted>%s</span></td><td>%s<br><span class=muted>code %s</span></td><td>%s</td></tr>"
                        % (o["ref"], " <span class=tag>demo</span>" if o["demo"] else "", esc(core.to_ist(o["created_at"])), tag(o["status"]), esc(o["cancel_reason"]),
                           esc(o["name"] or "No name"), esc(o["phone"]), esc(o["area"]), esc(o["address"]), shops_txt,
-                          "{:,.0f}".format(o["total"]), "fee %g, %s" % (o["delivery_fee"], o["pay_mode"]),
+                          "{:,.0f}".format(o["total"]), "fee %g, %s%s" % (o["delivery_fee"], "tip %g, " % o["tip"] if o["tip"] else "", o["pay_mode"]),
                           esc(rider_names.get(o["rider_id"], "No rider yet")), esc(o["code"]), actions))
     shop_rows = "".join(
         "<tr><td><b>%s</b>%s<br><span class=muted>%s · %s</span></td><td>%s<br><span class=muted>%s</span></td><td class=num>%d</td><td>%s</td><td>%s %s %s %s</td></tr>"
