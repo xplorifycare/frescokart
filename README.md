@@ -20,6 +20,7 @@ This repository holds the website and its server. Before launch, every button on
 | `frescokart-landing.html` | The earlier kit page, kept (unpublished) for when kits come back. Its script holds the kit menu. |
 | `build_site.py` | Copies the kit menu from `frescokart-landing.html` into `kits-app/menu.js`. It no longer touches the home page. |
 | `server/app.py` | The server: orders, sign-ups, area votes, admin page and CSV downloads. SQLite when you run it yourself, Postgres on Vercel. |
+| `server/team.py` | Team logins for the admin pages: who may see and change what. |
 | `server/demand.py`, `server/demand_admin.py` | The waiting list behind `/join/` and its live dashboard at `/admin/leads`. |
 | `api/` | The Vercel functions. Each file is a few lines that point Vercel at `server/app.py`. |
 | `server/market.py`, `web/app/`, `web/partner/`, `web/rider/`, `web/ui/` | The shops marketplace pilot: the customer, shop and rider apps and their server code. See below. |
@@ -72,6 +73,8 @@ The earlier kit app (kits, fish, cook-along mode) is parked in `kits-app/`. To b
 - the people who brought the most neighbours, and the areas people typed in themselves
 - everyone, with a one-tap WhatsApp welcome message in their language, a status (new, welcomed, in group, pre-booked…), a note and delete
 - tools: tracked links with QR codes, add someone by hand, import a Meta lead-form CSV, edit areas, targets and WhatsApp group links, and Telegram alerts
+
+**Team logins.** You sign in as `admin` with `FK_ADMIN_PASSWORD` and see everything. Under Setup > Team you can add other admins: each gets a user name, a password (shown once) and, for every page, Hidden, View or Edit. The server checks this on every request and leaves out the data of hidden pages, so a hidden tab cannot be read another way. Only `admin` can manage the team. The pages and what View and Edit mean are listed in `server/team.py`.
 
 **Town links and tracked links.** `/join/thrissur` opens the page with a district picked, `/join/kakkanad` or `/join/682030` with a PIN area picked. The link tool on `/admin/leads` builds these with a source name for each poster, place and ad, for example `/join/kakkanad?src=poster-kakkanad-infopark&lang=ml`. Add `&role=shop` or `&role=rider` for shop and rider posters. On day 10, use the **Week-1 ask** button next to each customer on `/admin/leads`: it opens WhatsApp with a personal link that takes them straight to "Would you order in our first week?" on their own page. For a broadcast, ask them to reply YES and set their status to "Pre-booked" yourself.
 

@@ -1,5 +1,7 @@
 """The /admin/leads page: sign-ups, places, links and setup, in the home page's look. demand.py serves it after the admin
 password check. Everything on it comes from POST /admin/leads/api; it refreshes by itself every 20 seconds.
+Who sees what: ME is the person signed in and PAGES the list of pages, both from team.py. The server already left out what
+they may not see; see() and can() here only keep the page tidy. The main admin manages the others under Setup > Team.
 Four parts below: STYLE, BODY (five pages, one shown at a time by the address: #today #people #places #links #setup), SCRIPT, PAGE."""
 
 STYLE = r"""
@@ -314,6 +316,26 @@ code{font:600 .92em/1.4 ui-monospace,Consolas,monospace;padding:2px 6px;border-r
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 textarea.code-b{width:100%;height:260px;font:500 12px/1.5 ui-monospace,Consolas,monospace!important;white-space:pre;overflow:auto}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.tm{display:grid;gap:8px}
+.tm button{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:12px;border-radius:20px;background:#fff;text-align:left}
+.tm .av{width:44px;height:44px;background:var(--mint2)}.tm .off .av{background:var(--line);color:var(--muted)}
+.tm .who span{white-space:normal}.tm .who span span{display:inline}#tm_user:disabled{background-color:var(--tile);color:var(--muted);opacity:1}.tm .flag{align-self:start}.tm .off .flag{background:var(--blush);color:var(--bad)}
+.tm .empty{padding:14px 16px;border-radius:20px;background:#fff;font-size:14.5px;color:var(--muted)}
+.acc{display:grid}
+.acc>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.acc>div:first-child{border-top:0}
+.acc b{font-size:15px;line-height:1.3}.acc p{grid-column:1/-1;font-size:13px;line-height:1.45;color:var(--muted)}
+.acc .seg button{padding:0 12px;font-size:13px}
+.login{font:600 14.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:22px;background:var(--mint)}
+.others{display:flex;flex-wrap:wrap;gap:8px;margin:22px 8px 0}
+.ro-note{margin-bottom:12px;padding:14px 18px;font-weight:600;font-size:14.5px}
+.st.ro-st{justify-self:start;padding:0 16px;height:44px;line-height:44px;border-radius:99px;font-weight:700;font-size:14px;background:var(--tile)}
+.st.ro-st.new{background:var(--lime)}.st.ro-st.welcomed{background:var(--mint2)}.st.ro-st.in_group{background:#BFE3CF}.st.ro-st.prebooked{background:#F6DFA6}
+.no-people .need-people,.no-people #t_queue,.no-people #t_refs,.ro-people .dl,.ro-people #add_open,.ro-links #v_reset,
+.ro-setup #set_import,.ro-setup #sh_how,.ro-setup #tg_how,.ro-setup #set_groups .btn,.ro-setup #set_targets .btn,.ro-setup #set_telegram .btn,.ro-setup #set_sheet .btn,.ro-setup #sh_code{display:none!important}
+.no-people .hero{grid-column:1/-1}.ro-people .top{padding-right:20px}
+.no-people :is(.pl,.ds,.mk,.rows) button:disabled{opacity:1;cursor:default;pointer-events:none}
+.ro-setup .in:disabled{opacity:1;-webkit-text-fill-color:currentColor;background-color:var(--tile);color:var(--ink2)}
 .foot{margin:22px 8px 0;max-width:62em;font-size:13px;line-height:1.55;color:var(--muted)}
 
 /* sheets: one person, add someone, are you sure */
@@ -458,12 +480,13 @@ BODY = r"""
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.300 20a2 2 0 0 0 3.400 0"/></symbol>
 <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 9v12"/></symbol>
 <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.010"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700 20 3M16 7l3 3M13.500 9.500l2 2"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></symbol>
 </defs></svg>
 <a class="skip" href="#main" id="skip">Skip to the page</a>
 <header class="top">
   <a class="brand" href="#today" aria-label="FrescoKart admin, today"><img src="/img/symbol-colour.svg" alt="" width="28" height="28"><span>Fresco<span class="k">Kart</span></span></a>
-  <div class="top-end"><a class="live" href="/admin/leads/model" style="text-decoration:none;color:var(--green);font-weight:800">Money lab</a><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
+  <div class="top-end"><a class="live" id="lab" href="/admin/leads/model" style="text-decoration:none;color:var(--green);font-weight:800">Money lab</a><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
     <button type="button" class="add" id="add_open" aria-label="Add someone"><svg class="i"><use href="#i-plus"/></svg><span>Add someone</span></button></div>
 </header>
 <nav class="tabs" id="tabs" aria-label="Pages"><i class="tab-dot" id="tab_dot"></i>
@@ -489,7 +512,7 @@ BODY = r"""
     <div id="chart"></div></div>
   <div class="tile ink w4"><div class="th"><h2>Worth doing next</h2></div><ul class="todo" id="todo"></ul></div>
   <div class="tile mint w5" id="t_jn"><div class="th"><h2>From sign-up to first order</h2></div><div id="journey"></div></div>
-  <div class="tile w7"><div class="th"><h2>Closest to ready</h2><a class="lk" href="#places">All places</a></div><ul class="pl" id="near"></ul></div>
+  <div class="tile w7"><div class="th"><h2>Closest to ready</h2><a class="lk" id="near_all" href="#places">All places</a></div><ul class="pl" id="near"></ul></div>
 </div></section>
 
 <section class="view" id="v_people" aria-labelledby="h_people" hidden>
@@ -508,7 +531,7 @@ BODY = r"""
   <div class="vh"><h1 id="h_places"><i>Where it's growing.</i><b id="pl_b">&nbsp;</b></h1></div>
   <div class="bento">
     <div class="stack w5">
-      <div class="tile mint maptile o1"><div class="th"><div><h2>Kerala</h2><p class="sub">Tap a district to see its people</p></div></div><div class="map"><img src="/img/home/kerala.svg" alt="" width="300" height="528"><div id="map"></div></div></div>
+      <div class="tile mint maptile o1"><div class="th"><div><h2>Kerala</h2><p class="sub need-people">Tap a district to see its people</p></div></div><div class="map"><img src="/img/home/kerala.svg" alt="" width="300" height="528"><div id="map"></div></div></div>
       <div class="tile blush o3"><div class="th"><div><h2>Shops customers asked for</h2><p class="sub">Visit these first</p></div></div><ul class="rows" id="shops"></ul></div>
     </div>
     <div class="tile white w7 areas o2"><div class="th"><div><h2>Areas</h2><p class="sub" id="pl_s"></p></div></div><ul class="pl" id="areas"></ul><div class="more"><button type="button" class="btn" id="areas_more" hidden></button></div></div>
@@ -531,7 +554,7 @@ BODY = r"""
         <datalist id="l_places"></datalist>
         <button type="button" class="btn-go" id="l_make">Make link and QR<span class="go"><svg class="i"><use href="#i-go"/></svg></span></button>
       </div><div id="l_out"></div></div>
-    <div class="tile sand o3"><div class="th"><div><h2>Top sharers</h2><p class="sub">People who brought others with their own link</p></div></div><ul class="rows" id="refs"></ul></div>
+    <div class="tile sand o3" id="t_refs"><div class="th"><div><h2>Top sharers</h2><p class="sub">People who brought others with their own link</p></div></div><ul class="rows" id="refs"></ul></div>
     </div>
     <div class="tile white w7 o2 self"><div class="th"><div><h2>Where sign-ups come from</h2><p class="sub">Visits are one per person per day</p></div><button type="button" class="btn mini bad" id="v_reset">Clear visits</button></div>
       <div class="legend" style="margin:-4px 0 16px"><span><i class="k-customer"></i>Customers</span><span><i class="k-shop"></i>Shops</span><span><i class="k-rider"></i>Riders</span></div><ul class="src" id="sources"></ul><div class="more"><button type="button" class="btn" id="src_more" hidden></button></div></div>
@@ -540,9 +563,15 @@ BODY = r"""
 
 <section class="view" id="v_setup" aria-labelledby="h_setup" hidden>
   <div class="vh"><h1 id="h_setup"><i>Set it once.</i><b id="set_b">Then forget it.</b></h1></div>
+  <p class="tile sand ro-note" id="set_ro" hidden>You can look at this page. The main admin decides who can change it.</p>
   <div class="setg" style="display:grid;gap:12px">
 
   <div class="stack">
+  <details class="set" id="set_team" hidden><summary><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><span><b>Team</b><span id="ss_team">Who can open this admin</span></span><i class="pm"></i></summary><div class="sb">
+    <p>Give someone their own login. You choose which pages they see, and where they can only look or also change things. Only you can see this part.</p>
+    <ul class="tm" id="team"></ul>
+    <button type="button" class="btn pri" id="tm_add" style="justify-self:start"><svg class="i"><use href="#i-plus"/></svg>Add an admin</button>
+  </div></details>
   <details class="set o1" id="set_groups"><summary><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><span><b>WhatsApp groups</b><span id="ss_groups"></span></span><i class="pm"></i></summary><div class="sb">
     <p>In WhatsApp open the group, choose <b>Invite via link</b> and copy the link here. Riders and shop owners get their own group, or the Everyone group if they have none. Customers get their area's group, then their district's, then Everyone. Without a link customers see "Say hi to us on WhatsApp".</p>
     <div class="form" id="s_groups"></div>
@@ -672,12 +701,13 @@ function syncLeads() {
       <p style="margin-top:10px">Forms with "rider" or "delivery" in their name add riders, "shop owner" adds shop owners, any other form adds customers.</p></details>
   </div></details>
   <details class="set o6" id="set_more"><summary><span class="ic"><svg class="i"><use href="#i-link"/></svg></span><span><b>Other pages</b><span>Your website, the joining page and orders</span></span><i class="pm"></i></summary><div class="sb">
-    <div class="acts"><a class="btn" href="/" target="_blank" rel="noopener">Website</a><a class="btn" href="/join/" target="_blank" rel="noopener">Joining page</a><a class="btn" href="/admin">Orders admin</a><a class="btn" href="/admin/leads/export.csv"><svg class="i"><use href="#i-down"/></svg>Download list</a></div>
+    <div class="acts"><a class="btn" href="/" target="_blank" rel="noopener">Website</a><a class="btn" href="/join/" target="_blank" rel="noopener">Joining page</a><a class="btn" href="/admin/market" data-page="shops">Shops and riders</a><a class="btn" href="/admin" data-page="orders">Old kit orders</a><a class="btn dl" href="/admin/leads/export.csv"><svg class="i"><use href="#i-down"/></svg>Download list</a></div>
   </div></details>
   </div>
   </div>
-  <p class="foot">Times are in India time. Phone numbers are private: only people with the admin password see this page. When someone asks to be removed, open them and press "Remove this person"; if they came from a lead form, delete their row in the Google Sheet and in Meta too. Places come from the Department of Posts PIN directory, so some names use postal spellings (Edapally, Calicut).</p>
+  <p class="foot">Times are in India time. Phone numbers are private: only the main admin and the people they add under Team can sign in here. When someone asks to be removed, open them and press "Remove this person"; if they came from a lead form, delete their row in the Google Sheet and in Meta too. Places come from the Department of Posts PIN directory, so some names use postal spellings (Edapally, Calicut).</p>
 </section>
+<nav class="others" id="others" aria-label="Your other pages" hidden><a class="btn" href="/admin/market" data-page="shops">Shops and riders</a><a class="btn" href="/admin" data-page="orders">Old kit orders</a></nav>
 </main>
 
 <dialog class="sheet" id="person" aria-labelledby="pd_name"><div class="sh-in" id="pd"></div></dialog>
@@ -693,6 +723,19 @@ function syncLeads() {
     <button type="submit" class="btn-go" id="a_go">Add to the list<span class="go"><svg class="i"><use href="#i-go"/></svg></span></button>
   </form></dialog>
 
+<dialog class="box" id="tm_box" aria-labelledby="tm_h"><div class="th"><div><h2 id="tm_h"></h2><p class="sub" id="tm_s"></p></div><button type="button" class="x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <form class="form" id="tm_form" novalidate>
+    <div class="form cols2"><label class="fl">Name<input class="in" type="text" id="tm_name" maxlength="40" autocomplete="off"></label>
+      <label class="fl"><span>User name <small>(to sign in)</small></span><input class="in" type="text" id="tm_user" maxlength="20" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label></div>
+    <div><p class="lab">What they can open</p><div class="acc" id="tm_pages"></div></div>
+    <span class="msg" id="tm_msg" role="status"></span>
+    <button type="submit" class="btn-go" id="tm_go"><span id="tm_gt"></span><span class="go"><svg class="i"><use href="#i-go"/></svg></span></button>
+    <div class="acts" id="tm_more"><button type="button" class="btn" id="tm_pw">Make a new password</button><button type="button" class="btn" id="tm_on"></button><button type="button" class="btn bad" id="tm_del">Remove</button></div>
+  </form>
+  <div class="form" id="tm_done" hidden><pre class="login" id="tm_login"></pre>
+    <button type="button" class="btn-go" id="tm_copy">Copy the login details<span class="go"><svg class="i"><use href="#i-copy"/></svg></span></button>
+    <p class="sub">Send this only to them. The password is not shown again after you close this. If it gets lost, make a new one.</p></div></dialog>
+
 <dialog class="box" id="ask" aria-labelledby="ask_h"><h2 id="ask_h"></h2><p id="ask_p"></p><div class="acts"><button type="button" class="btn" id="ask_no">Keep it</button><button type="button" class="btn badfill" id="ask_yes"></button></div></dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 """
@@ -700,12 +743,14 @@ function syncLeads() {
 SCRIPT = r"""
 (function(){
 "use strict";
-var STATUSES=/*STATUSES*/,DISTRICTS=/*DISTRICTS*/;
+var STATUSES=/*STATUSES*/,DISTRICTS=/*DISTRICTS*/,ME=/*ME*/,PAGES=/*PAGES*/;
+function see(p){return!!ME.can[p]}
+function can(p){return ME.can[p]==="edit"}
 var SL={new:"New",welcomed:"Welcomed",in_group:"In group",prebooked:"Pre-booked",not_interested:"Not interested",spam:"Spam"};
 var RL={customer:["Customer","Customers","customer","customers"],shop:["Shop owner","Shops","shop","shops"],rider:["Rider","Riders","rider","riders"]},ROLES=["customer","shop","rider"];
 var VL={few:"a few times a week",none:"no vehicle",veg:"vegetables",sometimes:"now and then"};
 var PIN={thiruvananthapuram:[80.5,93.4,"l",4],kollam:[68,85.4,"l",0],pathanamthitta:[74.8,77.3,"r",11],alappuzha:[58.6,72.1,"l",0],kottayam:[65,70.2,"r",4],idukki:[81.6,64.5,"r",-8],ernakulam:[57.1,61.7,"l",0],thrissur:[53,49.7,"l",0],palakkad:[69.5,44.3,"r",0],malappuram:[48.1,38.7,"l",3],kozhikode:[37.6,33.9,"l",-10],wayanad:[48.1,26.3,"r",4],kannur:[22.6,20.6,"r",-9],kasaragod:[8.3,7,"r",0]};
-var VIEWS=["today","people","places","links","setup"],VN={today:"Today",people:"People",places:"Places",links:"Links",setup:"Setup"};
+var VIEWS=["today","people","places","links","setup"].filter(see),VN={today:"Today",people:"People",places:"Places",links:"Links",setup:"Setup"};
 var DN={};DISTRICTS.forEach(function(d){DN[d[0]]=d[1]});
 var S={d:null,view:"",filter:{role:"",district:"",zone:"",zoneName:"",status:"",q:""},limit:60,by:{},html:{},allAreas:false,table:false,settingsShown:false,places:null,placesP:null,seq:0,cur:null};
 var $=function(id){return document.getElementById(id)},each=function(l,f){Array.prototype.forEach.call(l,f)};
@@ -717,7 +762,7 @@ function n1(n,one,many){return n+" "+(n===1?one:many)}
 function up(s){return s?s.charAt(0).toUpperCase()+s.slice(1):""}
 function sum(x){return x.customer+x.shop+x.rider}
 function api(body){return fetch(location.origin+"/admin/leads/api",{method:"POST",headers:{"Content-Type":"application/json","X-FK-Admin":"1"},body:JSON.stringify(body)}).then(function(r){
-  if(r.status===401)return{ok:false,signedOut:true,message:"You are signed out. Reload the page and sign in again."};return r.json()})}
+  if(r.status===401){S.out=true;return{ok:false,signedOut:true,message:"You are signed out. Reload the page and sign in again."}}return r.json()})}
 function save(body,what){return api(body).then(function(j){if(!j.ok)toast(j.message||what||"Could not save. Try again.",{bad:true});return j},function(){toast("No connection. "+(what||"Could not save. Try again."),{bad:true});return{ok:false}})}
 function ist(iso){return new Date(iso).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}
 function ago(iso){var s=(Date.now()-new Date(iso))/1000;if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+" min ago";if(s<86400)return Math.floor(s/3600)+" h ago";return Math.floor(s/86400)+" d ago"}
@@ -740,6 +785,7 @@ function put(id,html,force){
   if(mine&&!force&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName))return false;
   if(mine)["data-status","data-open","data-wa","data-zone","data-district","data-v","data-find"].some(function(k){if(a.hasAttribute(k)){sel="["+k+'="'+CSS.escape(a.getAttribute(k))+'"]';return true}});
   S.html[id]=html;el.innerHTML=html;times(el);
+  if(!see("people"))each(el.querySelectorAll("button[data-zone],button[data-district],button[data-find]"),function(b){b.disabled=true});  // they lead to People
   if(sel){var b=el.querySelector(sel);if(b)b.focus({preventScroll:true})}
   return true;
 }
@@ -769,30 +815,32 @@ function show(d){d.showModal();document.body.classList.add("lock")}
 // ---------- the five pages ----------
 function go(view){if(location.hash==="#"+view)route();else location.hash=view}
 function route(){
-  var v=location.hash.slice(1);if(VIEWS.indexOf(v)<0)v="today";
+  var v=location.hash.slice(1);if(VIEWS.indexOf(v)<0)v=VIEWS[0];
   var same=S.view===v;S.view=v;
   if(!same){VIEWS.forEach(function(x){$("v_"+x).hidden=x!==v});
     each($("tabs").querySelectorAll("a"),function(a){if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});dot();title();if(S.d)render()}
   window.scrollTo(0,0);
 }
 function dot(){var a=$("tabs").querySelector("[aria-current]");if(!a)return;$("tab_dot").style.width=a.offsetWidth+"px";$("tab_dot").style.transform="translateX("+a.offsetLeft+"px)"}
-function title(){var n=S.d?S.d.todo.n:0;document.title=(n?"("+n+") ":"")+(VN[S.view]||"Today")+" · FrescoKart admin"}
-function openPeople(f){S.filter=Object.assign({role:"",district:"",zone:"",zoneName:"",status:"",q:""},f);S.limit=60;$("f_q").value=S.filter.q;$("f_district").value=S.filter.district;S.html.ppl=null;if(S.d)$("ppl").innerHTML="";go("people");load()}
+function title(){var n=S.d&&see("people")?S.d.todo.n:0;document.title=(n?"("+n+") ":"")+(VN[S.view]||"Today")+" · FrescoKart admin"}
+function openPeople(f){if(!see("people"))return;S.filter=Object.assign({role:"",district:"",zone:"",zoneName:"",status:"",q:""},f);S.limit=60;$("f_q").value=S.filter.q;$("f_district").value=S.filter.district;S.html.ppl=null;if(S.d)$("ppl").innerHTML="";go("people");load()}
 
 function setLive(ok,text){$("live").classList.toggle("off",!ok);$("liveText").textContent=text}
 function load(){
-  if(document.hidden&&S.d)return Promise.resolve();
+  if(S.out||document.hidden&&S.d)return Promise.resolve();  // signed out: asking again would only bring the password box back
   var F=S.filter,f={role:F.role,district:F.district,zone:F.zone,status:F.status,q:F.q,limit:S.limit},seq=++S.seq;
   return api({action:"dash",filter:f}).then(function(d){
     if(seq!==S.seq)return;
+    if(d.error==="not_allowed"){location.reload();return}  // every tab here was just hidden: the server knows where to send them
     if(!d.ok){setLive(false,d.signedOut?"Signed out":"Error");toast(d.message||d.error||"Something went wrong.",{bad:true});return}
+    if(JSON.stringify(d.me)!==JSON.stringify(ME)){location.reload();return}  // the main admin just changed what they can open
     S.d=d;d.todo.leads.concat(d.leads).forEach(function(l){S.by[l.id]=l});render();setLive(true,"Live");$("live").title="Updated "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",second:"2-digit"})+". Refreshes by itself every 20 seconds.";
   }).catch(function(){if(seq===S.seq)setLive(false,"Offline")});
 }
 function render(){
   var d=S.d,n=d.todo.n;
-  $("badge").hidden=!n;$("badge").textContent=n>99?"99+":n;dot();title();
-  if(!S.settingsShown){renderSettings();$("f_district").innerHTML=districtOptions("All districts");$("l_district").innerHTML=districtOptions("All Kerala");$("a_district").innerHTML=districtOptions("Choose");S.settingsShown=true}
+  if($("badge")){$("badge").hidden=!n;$("badge").textContent=n>99?"99+":n}dot();title();
+  if(!S.settingsShown){if(see("setup"))renderSettings();$("f_district").innerHTML=districtOptions("All districts");$("l_district").innerHTML=districtOptions("All Kerala");$("a_district").innerHTML=districtOptions("Choose");S.settingsShown=true}
   ({today:renderToday,people:renderPeople,places:renderPlaces,links:renderLinks,setup:renderSetup})[S.view]();
 }
 
@@ -818,10 +866,10 @@ function brief(l){
 }
 function waLink(l,text){return"https://wa.me/"+l.phone.replace(/\D/g,"")+(text?"?text="+encodeURIComponent(text):"")}
 function row(l,full){
-  var hello=l.status==="new";
+  var hello=l.status==="new"&&can("people");
   return'<li class="p" data-id="'+l.id+'"><button type="button" class="p-main" data-open="'+l.id+'">'+avatar(l)+'<span class="who"><b><em>'+esc(l.name||"No name")+"</em>"+(full?"":'<span class="when">'+agoTag(l.created_at)+"</span>")+'</b><span><span class="ro '+l.role+'">'+RL[l.role][0]+"</span> · "+esc((full?whereShort(l):l.place||l.district_name)||"No place given")+"</span></span>"+
     (full?'<span class="p-more">'+brief(l)+'</span><span class="when">'+agoTag(l.created_at)+"<small>"+esc(l.src)+"</small></span>":"")+"</button>"+
-    (full?'<label class="st '+l.status+'"><span class="sr">Status of '+esc(l.name||fon(l.phone))+'</span><select data-status="'+l.id+'">'+STATUSES.map(function(x){return'<option value="'+x+'"'+(x===l.status?" selected":"")+">"+SL[x]+"</option>"}).join("")+"</select></label>":"")+
+    (full&&!can("people")?'<span class="st ro-st '+l.status+'">'+SL[l.status]+"</span>":full?'<label class="st '+l.status+'"><span class="sr">Status of '+esc(l.name||fon(l.phone))+'</span><select data-status="'+l.id+'">'+STATUSES.map(function(x){return'<option value="'+x+'"'+(x===l.status?" selected":"")+">"+SL[x]+"</option>"}).join("")+"</select></label>":"")+
     (hello?'<a class="wa" target="_blank" rel="noopener" href="'+esc(waLink(l,welcome(l)))+'" data-wa="'+l.id+'">'+icon("chat")+"Say hello</a>":'<a class="btn" target="_blank" rel="noopener" href="'+esc(waLink(l))+'">'+icon("chat")+"Chat</a>")+"</li>";
 }
 function empty(b,t){return'<li class="empty"><b>'+b+"</b>"+t+"</li>"}
@@ -866,7 +914,7 @@ function renderToday(){
   $("hero_i").textContent=h<12&&h>3?"Good morning.":h<17&&h>3?"Good afternoon.":"Good evening.";
   $("hero_b").textContent=t.n?n1(t.n,"person","people")+" to welcome.":all?"Everyone has had a hello.":"Ready for your first sign-up.";
   $("hero_p").textContent=t.n?ROLES.filter(function(r){return t.roles[r]}).map(function(r){return n1(t.roles[r],RL[r][2],RL[r][3])}).join(", ").replace(/, ([^,]*)$/," and $1")+". The longest wait is "+waited(t.oldest)+".":all?"New people show up here by themselves.":"Share the joining page or put up a poster.";
-  $("hero_go").hidden=!t.n;
+  $("hero_go").hidden=!t.n||!see("people");$("hero_t").textContent=can("people")?"Say hello":"See who";
   put("queue",t.leads.length?t.leads.map(function(l){return row(l)}).join(""):empty("Nobody is waiting","You will see new people here within 20 seconds."));
   $("t_queue").querySelector("[data-queue]").hidden=!t.n;
   $("n_today").innerHTML='<span class="l">New today</span><b>'+k.today+'</b><span class="m">'+(k.today?ROLES.filter(function(r){return k.today_roles[r]}).map(function(r){return n1(k.today_roles[r],RL[r][2],RL[r][3])}).join("<br>"):"Nobody yet today")+"</span>";
@@ -904,10 +952,12 @@ function tip(col){
 function group(key){return(S.d.settings.groups.filter(function(g){return g.key===key})[0]||{}).link||""}
 function renderNext(){
   var d=S.d,k=d.kpis,s=d.settings,out=[],sh=d.sheet||{},tg=d.telegram;
-  function item(ic,b,t,attr){out.push("<li><button type=\"button\" "+attr+'><span class="d">'+icon(ic)+"</span><span><b>"+esc(b)+"</b><span>"+esc(t)+"</span></span>"+icon("go")+"</button></li>")}
+  function item(ic,b,t,attr){  // only what this person can do
+    var m=/data-(set|zone|go)="(\w+)/.exec(attr);if(!(m[1]==="set"?can("setup"):see(m[1]==="zone"?"people":m[2])))return;
+    out.push("<li><button type=\"button\" "+attr+'><span class="d">'+icon(ic)+"</span><span><b>"+esc(b)+"</b><span>"+esc(t)+"</span></span>"+icon("go")+"</button></li>")}
   if(!tg.token||!tg.chat)item("bell","Connect Telegram alerts","Get a message for every new sign-up.",'data-set="telegram"');
-  if(sh.key&&sh.last_at&&sh.v<sh.v_now)item("sheet","Update the lead sheet's script","Yours is an older one that does not write statuses back.",'data-set="sheet"');
-  else if(sh.key&&sh.last_at&&Date.now()-new Date(sh.last_at)>36*3600000)item("sheet","The lead sheet has gone quiet","Last heard "+ago(sh.last_at)+". Open it and run setup again.",'data-set="sheet"');
+  if(sh.on&&sh.last_at&&sh.v<sh.v_now)item("sheet","Update the lead sheet's script","Yours is an older one that does not write statuses back.",'data-set="sheet"');
+  else if(sh.on&&sh.last_at&&Date.now()-new Date(sh.last_at)>36*3600000)item("sheet","The lead sheet has gone quiet","Last heard "+ago(sh.last_at)+". Open it and run setup again.",'data-set="sheet"');
   if(k.roles.rider&&!group("_rider"))item("chat",group("_all")?"Give riders their own WhatsApp group":"Add your riders' WhatsApp group",group("_all")?"For now their hello has the Everyone group.":"Then every hello to a rider invites them.",'data-set="groups"');
   if(k.roles.customer&&!s.groups.filter(function(g){return g.key!=="_rider"&&g.key!=="_shop"}).length)item("chat","Add your customers' WhatsApp group","Then every hello to a customer invites them.",'data-set="groups"');
   var want=d.shops.filter(function(x){return!x.signed_up})[0],ready=d.zones.filter(isReady)[0];
@@ -949,7 +999,7 @@ function renderPlaces(){
   var d=S.d,k=d.kpis,s=d.settings,Z=d.zones,D=d.districts.slice().sort(function(a,b){return sum(b)-sum(a)}),max=Math.max(1,sum(D[0])),none=D.filter(function(x){return!sum(x)});
   $("pl_b").textContent=!k.places_with_leads?"No areas yet.":n1(k.places_with_leads,"area","areas")+" in "+n1(k.districts_with_leads,"district","districts")+".";
   $("pl_s").textContent="Ready means "+Z.concat([{target:s.default_target}])[0].target+" homes, "+n1(s.shop_target,"shop","shops")+" and "+n1(s.rider_target,"rider","riders");
-  if(Z.length)$("pl_s").textContent="Ready means "+s.default_target+" homes, "+n1(s.shop_target,"shop","shops")+" and "+n1(s.rider_target,"rider","riders")+". Tap one to see its people.";
+  if(Z.length)$("pl_s").textContent="Ready means "+s.default_target+" homes, "+n1(s.shop_target,"shop","shops")+" and "+n1(s.rider_target,"rider","riders")+"."+(see("people")?" Tap one to see its people.":"");
   put("map",d.districts.map(function(x){var p=PIN[x.id],n=sum(x);if(!p)return"";return'<span class="mk '+p[2]+(n?" has":"")+(n&&x.id===D[0].id?" top1":"")+'" style="left:'+p[0]+"%;top:"+p[1]+'%">'+(n?'<button type="button" style="margin-top:'+p[3]+'px" data-district="'+x.id+'">'+esc(x.name)+"<b>"+n+"</b></button>":"")+"</span>"}).join(""));
   put("areas",Z.length?Z.slice(0,S.allAreas?Z.length:6).map(area).join(""):empty("No areas yet","Areas appear once people join with a PIN code."));
   $("areas_more").hidden=Z.length<=6;$("areas_more").textContent=S.allAreas?"Show fewer":"Show all "+Z.length+(Z.length===40?" (the top 40)":"");
@@ -979,10 +1029,10 @@ function renderSetup(){
   put("ss_tg",state(tg.token&&tg.chat,tg.token&&tg.chat?"new sign-ups reach your phone":!tg.token?"no bot yet":"find your chat"));
   put("tg_state",(tg.token?"✓ Bot token found.":"✗ No bot token yet (steps 1–2).")+" "+(tg.chat?"✓ Chat connected: sign-ups reach your phone.":"✗ Chat not connected yet (steps 3–4).")+(tg.summary_sent_today?" Today's summary has been sent.":""));
   $("tg_how").open=$("tg_how").open||!(tg.token&&tg.chat)&&!S.tgSeen;S.tgSeen=true;
-  put("ss_sheet",state(sh.last_at,sh.last_at?n1(sh.total_added,"person","people")+" added so far":sh.key?"waiting for the sheet":""));
+  put("ss_sheet",state(sh.last_at,sh.last_at?n1(sh.total_added,"person","people")+" added so far":sh.on?"waiting for the sheet":""));
   $("sh_key").textContent=sh.key?"Make a new key":"Make a key";$("sh_code").hidden=$("sh_copy").hidden=!sh.key;
   $("sh_how").open=$("sh_how").open||!sh.last_at&&!S.shSeen;S.shSeen=true;
-  put("sh_state",!sh.key?"<p>✗ Not connected yet.</p>":"<p>"+(sh.last_at?"✓ Connected. "+(sh.last_rows_at?"Last leads from the sheet "+agoTag(sh.last_rows_at)+" ("+(last.added||0)+" added, "+(last.updated||0)+" status changes). ":"")+
+  put("sh_state",!sh.on?"<p>✗ Not connected yet.</p>":"<p>"+(sh.last_at?"✓ Connected. "+(sh.last_rows_at?"Last leads from the sheet "+agoTag(sh.last_rows_at)+" ("+(last.added||0)+" added, "+(last.updated||0)+" status changes). ":"")+
     (sh.last_pull_at?"Statuses last sent to the sheet "+agoTag(sh.last_pull_at)+" ("+sh.last_pull+" to update). ":"")+sh.total_added+" people added from the sheet so far.":"Key made. Waiting for the sheet: paste the script and run setup (steps 2–4).")+"</p>"+
     (sh.last_at&&sh.v<sh.v_now?'<p class="msg no">Your sheet still runs the older script, which does not write statuses back. Press <b>Copy script</b>, replace the code in Apps Script, Save, and run <b>setup</b> again.</p>':"")+
     (isLocal()?'<p class="sub">This is your computer\'s address. Make the key and copy the script on the live site.</p>':""));
@@ -993,6 +1043,7 @@ function renderSettings(){
   var s=S.d.settings;
   $("s_default").value=s.default_target;$("s_shop").value=s.shop_target;$("s_rider").value=s.rider_target;$("s_wa").value=s.support_wa;
   $("s_targets").innerHTML=s.targets.map(targetRow).join("");
+  if(!can("setup"))setTimeout(function(){each($("v_setup").querySelectorAll(".in"),function(x){x.disabled=true})});
   $("s_groups").innerHTML=FIXED.map(function(f){return'<div class="grp" data-key="'+f[0]+'"><label class="g-top" for="g'+f[0]+'"><span>'+f[1]+"</span>"+(f[2]?"<small>"+f[2]+"</small>":"")+'</label><input class="in g_link" id="g'+f[0]+'" type="url" value="'+esc(group(f[0]))+'" placeholder="https://chat.whatsapp.com/…" autocomplete="off"></div>'}).join("")+s.groups.filter(function(g){return g.key.charAt(0)!=="_"}).map(groupRow).join("");
 }
 function targetRow(t){t=t||{pin:"",name:"",district:"",target:200};return'<div class="grp t_row"><div class="g-top"><span class="s_zname">'+esc(t.name?t.name+", "+t.district:"New place")+'</span><button type="button" class="btn mini bad s_rm">Remove</button></div><div class="two"><input type="tel" class="in s_pin" value="'+esc(t.pin)+'" placeholder="PIN code" aria-label="PIN code" maxlength="6"><input type="number" class="in s_target" value="'+t.target+'" min="5" aria-label="Homes" inputmode="numeric"></div></div>'}
@@ -1028,8 +1079,10 @@ function person(id,keep){
   var l=S.by[id];if(!l)return;
   if(!keep||S.cur!==id){T.kind="hello";T.ml=helloMl(l);T.own=false}
   S.cur=id;if(!T.own)T.text=words(l);
-  var nx=nextOne(id),noGroup=!l.group&&T.kind==="hello"&&(l.role==="rider"||l.role==="shop"),facts=[["Lives in",[l.place||"Not given",l.pin].filter(Boolean).join(" ")+(l.zone_name&&l.zone_name!==l.place&&l.pin?" ("+l.zone_name+" area)":"")+(l.pin?"":", no PIN")+(l.district_name?", "+l.district_name:"")]].concat(answers(l).map(function(a){return[a[0],up(a[1])]}),[["Joined",ist(l.created_at)],["Came from",l.src],["Invited by",l.ref_name],["Brought",l.referrals?n1(l.referrals,"person","people"):""],["Added by",{sheet:"Google Sheet",import:"CSV file",manual:"You, by hand"}[l.origin]||"Joining page"],["Sheet status",l.extra&&l.extra.meta_status],["Reads",l.lang==="ml"?"Malayalam":"English"]]).filter(function(f){return f[1]});
-  $("pd").innerHTML='<div class="sh-top">'+avatar(l)+'<div class="who"><h2 id="pd_name">'+esc(l.name||"No name")+'</h2><p class="sub"><span class="ro '+l.role+'">'+RL[l.role][0]+"</span> · joined "+agoTag(l.created_at)+"<br>"+esc(fon(l.phone))+'</p></div><button type="button" class="x" data-close aria-label="Close">'+icon("x")+"</button></div>"+
+  var nx=nextOne(id),noGroup=!l.group&&T.kind==="hello"&&(l.role==="rider"||l.role==="shop"),facts=[["Lives in",[l.place||"Not given",l.pin].filter(Boolean).join(" ")+(l.zone_name&&l.zone_name!==l.place&&l.pin?" ("+l.zone_name+" area)":"")+(l.pin?"":", no PIN")+(l.district_name?", "+l.district_name:"")]].concat(answers(l).map(function(a){return[a[0],up(a[1])]}),[["Joined",ist(l.created_at)],["Came from",l.src],["Invited by",l.ref_name],["Brought",l.referrals?n1(l.referrals,"person","people"):""],["Added by",{sheet:"Google Sheet",import:"CSV file",manual:"By hand"}[l.origin]||"Joining page"],["Sheet status",l.extra&&l.extra.meta_status],["Reads",l.lang==="ml"?"Malayalam":"English"]]).filter(function(f){return f[1]});
+  var edit=can("people");
+  if(!edit)facts=[["Status",SL[l.status]],["Note",l.note]].filter(function(f){return f[1]}).concat(facts);
+  $("pd").innerHTML='<div class="sh-top">'+avatar(l)+'<div class="who"><h2 id="pd_name">'+esc(l.name||"No name")+'</h2><p class="sub"><span class="ro '+l.role+'">'+RL[l.role][0]+"</span> · joined "+agoTag(l.created_at)+"<br>"+esc(fon(l.phone))+'</p></div><button type="button" class="x" data-close aria-label="Close">'+icon("x")+"</button></div>"+(!edit?'<div class="talk"><div class="duo"><a class="btn" target="_blank" rel="noopener" href="'+esc(waLink(l))+'">'+icon("chat")+'Chat</a><a class="btn" href="tel:'+esc(l.phone)+'">'+icon("call")+"Call</a></div></div>":
     '<div><p class="lab" id="pd_sl">Where are they now?</p><div class="pills" role="group" aria-labelledby="pd_sl">'+STATUSES.map(function(x){return'<button type="button" data-to="'+x+'" aria-pressed="'+(x===l.status)+'">'+SL[x]+"</button>"}).join("")+"</div></div>"+
     '<div class="talk"><div class="talk-h">'+(l.role==="customer"?'<div class="seg" role="group" aria-label="Message"><button type="button" data-kind="hello" aria-pressed="'+(T.kind==="hello")+'">Hello</button><button type="button" data-kind="week" aria-pressed="'+(T.kind==="week")+'">Week-1 question</button></div>':'<b style="align-self:center">Hello message</b>')+
       '<div class="seg" role="group" aria-label="Language of the message"><button type="button" data-ml="0" aria-pressed="'+!T.ml+'">EN</button><button type="button" data-ml="1" aria-pressed="'+T.ml+'" lang="ml">മലയാളം</button></div></div>'+
@@ -1037,14 +1090,14 @@ function person(id,keep){
       (noGroup?'<p class="sub">No '+(l.role==="rider"?"riders'":"shop owners'")+' WhatsApp group is linked yet, so this message cannot invite them. <button type="button" class="lk" data-set="groups" style="min-height:0;font-size:13.5px">Add it</button></p>':"")+
       '<a class="btn-go" id="pd_wa" target="_blank" rel="noopener">Open in WhatsApp<span class="go">'+icon("chat")+'</span></a><div class="duo"><button type="button" class="btn" id="pd_copy">'+icon("copy")+'Copy text</button><a class="btn" href="tel:'+esc(l.phone)+'">'+icon("call")+"Call</a></div></div>"+
     (nx?'<button type="button" class="nx" data-next="'+nx.id+'">'+avatar(nx)+"<span><small>Next to welcome</small>"+esc(nx.name||fon(nx.phone))+"</span>"+icon("go")+"</button>":"")+
-    '<label class="fl">Your note<input class="in" type="text" id="pd_note" maxlength="300" placeholder="Only you see this" autocomplete="off" value="'+esc(l.note)+'"></label>'+
+    '<label class="fl">Note<input class="in" type="text" id="pd_note" maxlength="300" placeholder="Only the team sees this" autocomplete="off" value="'+esc(l.note)+'"></label>')+
     '<dl class="facts">'+facts.map(function(f){return"<div><dt>"+f[0]+"</dt><dd>"+esc(f[1])+"</dd></div>"}).join("")+"</dl>"+
-    '<button type="button" class="btn bad" id="pd_del" style="justify-self:start">'+icon("bin")+"Remove this person</button>";
-  times($("pd"));var t=$("pd_text");t.value=T.text;
+    (edit?'<button type="button" class="btn bad" id="pd_del" style="justify-self:start">'+icon("bin")+"Remove this person</button>":"");
+  times($("pd"));var t=$("pd_text");if(t)t.value=T.text;
   if(!$("person").open){show($("person"));$("person").scrollTop=0}
-  grow();link(l);
+  if(t){grow();link(l)}
 }
-function grow(){var t=$("pd_text");t.style.height="auto";t.style.height=t.scrollHeight+"px";t.style.overflow=t.scrollHeight>t.offsetHeight+2?"auto":""}
+function grow(){var t=$("pd_text");if(!t)return;t.style.height="auto";t.style.height=t.scrollHeight+"px";t.style.overflow=t.scrollHeight>t.offsetHeight+2?"auto":""}
 function link(l){$("pd_wa").href=waLink(l,$("pd_text").value)}
 $("pd").addEventListener("input",function(e){if(e.target.id==="pd_text"){T.text=e.target.value;T.own=true;grow();link(S.by[S.cur])}});
 $("pd").addEventListener("change",function(e){if(e.target.id!=="pd_note")return;var l=S.by[S.cur],v=e.target.value;save({action:"note",id:l.id,note:v},"The note was not saved.").then(function(j){if(j.ok){l.note=v.trim();toast("Note saved");S.html.ppl=null;load()}})});
@@ -1195,6 +1248,52 @@ function tg(btn,action,good){btn.addEventListener("click",function(){btn.disable
 tg($("tg_find"),"tg_find",function(j){return"Connected to "+j.chat+". Check Telegram for a message."});
 tg($("tg_test"),"tg_test",function(){return"Sent. Check Telegram."});
 tg($("tg_sum"),"summary_now",function(){return"Summary sent."});
+
+// ---------- the team (main admin only) ----------
+var TM={list:null,cur:null,can:{}};
+function team(j){if(!j.ok){put("team",'<li class="empty">'+esc(j.message||"Could not load the team.")+"</li>");return}TM.list=j.team;
+  $("ss_team").textContent=j.team.length?"You and "+n1(j.team.length,"other admin","other admins"):"Only you so far";
+  put("team",j.team.length?j.team.map(function(p){return'<li><button type="button" data-tm="'+p.id+'"'+(p.active?"":' class="off"')+'><span class="av" aria-hidden="true">'+esc(initials(p.name)||"?")+'</span><span class="who"><b>'+esc(p.name)+"</b><span>"+esc(p.username)+" · "+(p.last_seen?"last here "+agoTag(p.last_seen):"not signed in yet")+"</span><span>"+esc(sumUp(p.can))+'</span></span><span class="flag">'+(p.active?"Change":"Off")+"</span></button></li>"}).join(""):'<li class="empty">Nobody else can sign in yet.</li>')}
+function sumUp(c){var e=[],v=[];PAGES.forEach(function(p){if(c[p.key])(c[p.key]==="edit"?e:v).push(p.name)});return(e.length?"Can change "+e.join(", "):"")+(e.length&&v.length?". ":"")+(v.length?"Can see "+v.join(", "):"")+"."}
+function teamLoad(){return api({action:"team_list"}).then(team,function(){team({ok:false,message:"No connection. Open this again."})})}
+function teamPages(){
+  $("tm_pages").innerHTML=PAGES.map(function(p){var now=TM.can[p.key]||"";
+    return'<div><b id="tp_'+p.key+'">'+esc(p.name)+'</b><div class="seg" role="group" aria-labelledby="tp_'+p.key+'">'+[["","Hidden"],["view","View"]].concat(p.edit?[["edit","Edit"]]:[]).map(function(o){return'<button type="button" data-p="'+p.key+'" data-l="'+o[0]+'" aria-pressed="'+(now===o[0])+'">'+o[1]+"</button>"}).join("")+"</div><p>"+esc(now?p.view+(now==="edit"?" "+p.edit:""):"They do not see this page.")+"</p></div>"}).join("")}
+function teamOpen(p){
+  TM.cur=p;TM.can=p?Object.assign({},p.can):{today:"view",people:"view",places:"view"};
+  $("tm_h").textContent=p?p.name:"Add an admin";$("tm_s").textContent=p?"Signs in as "+p.username+". Changes work from their next click.":"They get their own user name and password.";
+  $("tm_name").value=p?p.name:"";$("tm_user").value=p?p.username:"";$("tm_user").disabled=!!p;$("tm_gt").textContent=p?"Save":"Add and make a password";
+  $("tm_more").hidden=!p;if(p)$("tm_on").textContent=p.active?"Turn login off":"Turn login on";
+  $("tm_msg").textContent="";$("tm_form").hidden=false;$("tm_done").hidden=true;teamPages();show($("tm_box"));$("tm_box").scrollTop=0;if(!p)$("tm_name").focus()}
+function teamLogin(j){var p=j.team.filter(function(x){return x.id===j.id})[0];
+  $("tm_h").textContent=p.name+"'s login";$("tm_s").textContent="Their browser asks for the user name and password when they open the address.";
+  $("tm_login").textContent="FrescoKart admin\n"+location.origin+p.start+"\nUser name: "+p.username+"\nPassword: "+j.password;$("tm_form").hidden=true;$("tm_done").hidden=false;$("tm_box").scrollTop=0;$("tm_copy").focus()}
+function teamDo(body,after){$("tm_go").disabled=true;return api(body).then(function(j){$("tm_go").disabled=false;if(!j.ok){msg("tm_msg",j.message||"Could not save. Try again.",false);return}team(j);after(j)},function(){$("tm_go").disabled=false;msg("tm_msg","No connection. Nothing was saved.",false)})}
+$("team").addEventListener("click",function(e){var b=e.target.closest("[data-tm]");if(b)teamOpen(TM.list.filter(function(p){return p.id===+b.getAttribute("data-tm")})[0])});
+$("tm_add").addEventListener("click",function(){teamOpen(null)});
+$("tm_pages").addEventListener("click",function(e){var b=e.target.closest("[data-p]"),k,l;if(!b)return;k=b.getAttribute("data-p");l=b.getAttribute("data-l");if(l)TM.can[k]=l;else delete TM.can[k];
+  $("tm_msg").textContent="";teamPages();$("tm_pages").querySelector('[data-p="'+k+'"][data-l="'+l+'"]').focus({preventScroll:true})});
+$("tm_form").addEventListener("submit",function(e){e.preventDefault();var p=TM.cur,b={action:"team_save",name:$("tm_name").value,can:TM.can};if(p)b.id=p.id;else b.username=$("tm_user").value;
+  teamDo(b,function(j){if(j.password)teamLogin(j);else{$("tm_box").close();toast("Saved")}})});
+$("tm_pw").addEventListener("click",function(){var p=TM.cur;ask("Make a new password for "+p.name+"?","Their old password stops working at once.","Make a new one").then(function(y){if(y)teamDo({action:"team_password",id:p.id},teamLogin)})});
+$("tm_on").addEventListener("click",function(){var p=TM.cur;teamDo({action:"team_active",id:p.id,on:!p.active},function(){$("tm_box").close();toast(p.name+(p.active?" can no longer sign in":" can sign in again"))})});
+$("tm_del").addEventListener("click",function(){var p=TM.cur;ask("Remove "+p.name+"?","Their login is deleted. People and orders stay as they are.","Remove").then(function(y){if(y)teamDo({action:"team_delete",id:p.id},function(){$("tm_box").close();toast(p.name+" is removed")})})});
+$("tm_copy").addEventListener("click",function(){copy($("tm_login").textContent,function(){toast("Copied")})});
+
+// fit the page to the person signed in
+(function(){
+  each(document.querySelectorAll("#tabs a"),function(a){if(!see(a.getAttribute("href").slice(1)))a.remove()});
+  $("tabs").style.gridTemplateColumns="repeat("+VIEWS.length+",1fr)";$("tabs").hidden=VIEWS.length<2;
+  $("lab").hidden=!see("lab");$("near_all").hidden=!see("places");
+  each(document.querySelectorAll("[data-page]"),function(a){if(!see(a.getAttribute("data-page")))a.remove()});
+  $("others").hidden=see("setup")||!$("others").children.length;
+  document.querySelector(".brand").setAttribute("href","#"+VIEWS[0]);
+  ["people","links","setup"].forEach(function(p){if(!can(p))document.body.classList.add("ro-"+p)});
+  if(!see("people")){document.body.classList.add("no-people");each(document.querySelectorAll("a[data-role]"),function(a){a.removeAttribute("href")})}
+  $("set_ro").hidden=can("setup");$("set_team").hidden=!ME.owner;
+  if(ME.owner){$("set_team").addEventListener("toggle",function(){if(this.open)teamLoad()});teamLoad()}
+  if(!ME.owner){var hi=document.createElement("p");hi.className="foot";hi.textContent="Signed in as "+ME.name+".";$("main").appendChild(hi)}
+})();
 
 window.addEventListener("hashchange",route);window.addEventListener("resize",function(){dot();if(S.cur)grow()});
 if(document.fonts&&document.fonts.ready){document.fonts.ready.then(dot);document.fonts.addEventListener("loadingdone",function(){dot();if(S.cur)grow()})}

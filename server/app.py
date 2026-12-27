@@ -51,11 +51,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit, urlunsplit
 
 try:  # imported as server.app (Vercel) or run as a script (python server/app.py)
-    from . import demand, market, model_admin
+    from . import demand, market, model_admin, team
 except ImportError:
     import demand
     import market
     import model_admin
+    import team
 
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = Path(os.environ.get("FK_WEB_DIR") or ROOT.parent / "web").resolve()
@@ -177,6 +178,10 @@ class Limiter:
                     del self.hits[k]
             return True
 
+    def full(self, key, limit, window):  # looks without counting this one
+        with self.lock:
+            return sum(1 for t in self.hits.get(key, ()) if t > time.time() - window) >= limit
+
 
 class DbLimiter:
     """Same job as Limiter, but the counts live in the database: on Vercel the next request can land on another instance."""
@@ -193,6 +198,12 @@ class DbLimiter:
                 c.execute("INSERT INTO rate_hits(k, ts) VALUES(?, ?)", (k, now))
             c.commit()
             return used < limit
+
+    def full(self, key, limit, window):  # looks without counting this one
+        name, ip = key
+        with closing(db()) as c:
+            return c.execute("SELECT COUNT(*) FROM rate_hits WHERE k=? AND ts>=?",
+                             ("%s|%s" % (name, ip_hash(ip)), time.time() - window)).fetchone()[0] >= limit
 
 
 LIMITER = DbLimiter() if USE_PG else Limiter()
@@ -253,7 +264,8 @@ def init_db():
             c.execute(SCHEMA_PG)
             c.execute(demand.SCHEMA_PG)
             c.execute(market.SCHEMA_PG)
-            for table in ("preorders", "leads", "area_votes", "kv", "rate_hits") + demand.TABLES + market.TABLES:
+            c.execute(team.SCHEMA_PG)
+            for table in ("preorders", "leads", "area_votes", "kv", "rate_hits") + demand.TABLES + market.TABLES + team.TABLES:
                 # Row security with no policies: the data-API roles of a shared database see nothing here.
                 # The role the server connects with owns the tables, so it is not affected.
                 c.execute("ALTER TABLE %s ENABLE ROW LEVEL SECURITY" % table)
@@ -265,6 +277,7 @@ def init_db():
             c.raw.executescript(SCHEMA_SQLITE)
             c.raw.executescript(demand.SCHEMA_SQLITE)
             c.raw.executescript(market.SCHEMA_SQLITE)
+            c.raw.executescript(team.SCHEMA_SQLITE)
             c.commit()
     _SCHEMA_READY = True
 
@@ -272,6 +285,10 @@ def init_db():
 def db():
     init_db()
     return Conn()
+
+
+def has_db():
+    return USE_PG or not ON_VERCEL
 
 
 def load_or_create(path, make):
@@ -733,12 +750,15 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 return self.send_json(404, {"ok": False, "error": "not_found"})
             if path == "/admin/leads" or path.startswith("/admin/leads/"):
-                if not self.admin_ok():
+                who = self.admin_who()
+                if not who:
                     return None
                 sub = self.sub_route("/admin/leads/")
                 if sub == "model" and method in ("GET", "HEAD"):
+                    if not team.allowed(who, "lab"):
+                        return self.go_start(who)
                     return self.send_bytes(200, "text/html; charset=utf-8", model_admin.PAGE.encode("utf-8"), method == "HEAD", csp=model_admin.CSP)
-                return demand.admin(self, CORE, method, sub)
+                return demand.admin(self, CORE, method, sub, who)
             if path == "/admin/market" or path.startswith("/admin/market/"):
                 return self.admin_market(method, self.sub_route("/admin/market/"))
             if path == "/admin" or path.startswith("/admin/"):
@@ -765,11 +785,17 @@ class Handler(BaseHTTPRequestHandler):
         return r.strip("/")
 
     def admin_market(self, method, sub):
-        if not self.admin_ok():
+        who = self.admin_who()
+        if not who:
             return
         if sub == "" and method in ("GET", "HEAD"):
-            return self.send_bytes(200, "text/html; charset=utf-8", market.render_admin(CORE).encode("utf-8"), method == "HEAD", csp=ADMIN_CSP)
+            if not team.allowed(who, "shops"):
+                return self.go_start(who)
+            return self.send_bytes(200, "text/html; charset=utf-8", team.dress(market.render_admin(CORE), who, "shops").encode("utf-8"),
+                                   method == "HEAD", csp=ADMIN_CSP)
         if sub == "api" and method == "POST":
+            if not team.allowed(who, "shops", "edit"):
+                return self.not_allowed()
             if self.headers.get("X-FK-Admin") != "1":
                 return self.send_json(400, {"ok": False, "error": "request"})
             data, err = self.read_json()
@@ -799,7 +825,7 @@ class Handler(BaseHTTPRequestHandler):
     def no_database(self, path):
         if path.startswith("/api/"):
             return self.send_json(503, {"ok": False, "error": "no_database", "message": "Orders are not being saved yet. Please use WhatsApp."})
-        if not self.admin_ok():
+        if not self.admin_who():
             return
         seen = ", ".join(database_hints()) or "none"
         self.send_bytes(503, "text/plain; charset=utf-8",
@@ -840,31 +866,39 @@ class Handler(BaseHTTPRequestHandler):
         status = "cancelled" if r["status"] == "spam" else r["status"]
         self.send_json(200, {"ok": True, "id": oid, "ref": "FK-%06d" % oid, "status": status, "created_at": r["created_at"]})
 
-    def admin_ok(self):
+    def admin_who(self):
+        """Who is signed in, as team.who() gives it. When nobody is, this has already answered and returns None."""
         if not ADMIN_PW:  # never let an empty password in
-            self.send_bytes(503, "text/plain; charset=utf-8", b"The admin page is closed until the FK_ADMIN_PASSWORD setting is added.")
-            return False
-        ip = self.ip()
-        header = self.headers.get("Authorization", "")
-        if header.startswith("Basic "):
-            try:
-                user, _, pw = base64.b64decode(header[6:]).decode("utf-8").partition(":")
-            except (ValueError, UnicodeDecodeError):
-                user, pw = "", ""
-            if hmac.compare_digest(user.encode(), b"admin") and hmac.compare_digest(pw.encode(), ADMIN_PW.encode()):
-                return True
-            if not LIMITER.allow(("admin-fail", ip), 10, 600):
-                self.send_bytes(429, "text/plain; charset=utf-8", b"Too many attempts. Try again in a few minutes.")
-                return False
-        self.send_bytes(401, "text/plain; charset=utf-8", b"Sign in to see the admin page.",
-                        extra={"WWW-Authenticate": 'Basic realm="FrescoKart admin", charset="UTF-8"'})
-        return False
+            return self.send_bytes(503, "text/plain; charset=utf-8", b"The admin page is closed until the FK_ADMIN_PASSWORD setting is added.")
+        who, why = team.who(CORE, self.headers.get("Authorization", ""), self.ip(), ADMIN_PW)
+        if who:
+            return who
+        if why == "wait":
+            return self.send_bytes(429, "text/plain; charset=utf-8", b"Too many attempts. Try again in a few minutes.")
+        return self.send_bytes(401, "text/plain; charset=utf-8", b"Sign in to see the admin page.",
+                               extra={"WWW-Authenticate": 'Basic realm="FrescoKart admin", charset="UTF-8"'})
+
+    def go_start(self, who):
+        """They asked for a page the main admin has not given them: take them to the first one they do have."""
+        to = team.start(who)
+        if not to:
+            return self.send_bytes(403, "text/plain; charset=utf-8", b"No page has been switched on for you yet. Ask the main admin.")
+        self.send_bytes(302, "text/plain; charset=utf-8", b"Moved", extra={"Location": to})
+
+    def not_allowed(self):
+        self.send_json(403, {"ok": False, "error": "not_allowed", "message": "Your login cannot do this. Ask the main admin."})
 
     def admin(self, method, path):
-        if not self.admin_ok():
+        who = self.admin_who()
+        if not who:
             return
         if path == "/admin" and method in ("GET", "HEAD"):
-            return self.send_bytes(200, "text/html; charset=utf-8", render_admin().encode("utf-8"), method == "HEAD", csp=ADMIN_CSP)
+            if not team.allowed(who, "orders"):
+                return self.go_start(who)
+            return self.send_bytes(200, "text/html; charset=utf-8", team.dress(render_admin(), who, "orders").encode("utf-8"),
+                                   method == "HEAD", csp=ADMIN_CSP)
+        if path in ("/admin/export.csv", "/admin/status") and not team.allowed(who, "orders", "edit"):
+            return self.not_allowed()
         if path == "/admin/export.csv" and method in ("GET", "HEAD"):
             kind = (parse_qs(urlparse(self.path).query).get("type") or ["orders"])[0]
             name = {"leads": "area-signups", "votes": "area-votes"}.get(kind, "orders")

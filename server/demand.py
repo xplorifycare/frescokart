@@ -43,8 +43,10 @@ from datetime import datetime, timedelta, timezone
 
 try:
     from .kerala_places import DATA as PLACES
+    from . import team
 except ImportError:
     from kerala_places import DATA as PLACES
+    import team
 
 IST = timezone(timedelta(hours=5, minutes=30))
 ROLES = ("customer", "shop", "rider")
@@ -915,7 +917,7 @@ def dashboard(core, f):
                           "oldest": min((r["created_at"] for r in todo), default=""), "leads": todo[:5]},
                  "telegram": {"token": bool(TG_TOKEN), "chat": bool(_tg_chat(s)), "summary_sent_today": bool(summary_sent),
                               "cron_secret": bool(CRON_SECRET)},
-                 "sheet": {"key": sheet.get("key") or "", "last_at": sheet.get("last_at") or "", "last": sheet.get("last") or {},
+                 "sheet": {"on": bool(sheet.get("key")), "key": sheet.get("key") or "", "last_at": sheet.get("last_at") or "", "last": sheet.get("last") or {},
                            "last_rows_at": sheet.get("last_rows_at") or "", "last_pull_at": sheet.get("last_pull_at") or "",
                            "last_pull": int(sheet.get("last_pull") or 0), "total_added": int(sheet.get("total_added") or 0),
                            "v": int(sheet.get("v") or 1), "v_now": SHEET_SCRIPT_V}}
@@ -1130,21 +1132,26 @@ def export_csv(core):
     return ("﻿" + out.getvalue()).encode("utf-8")
 
 
-def render_admin(core):
+def render_admin(core, who):
     try:  # the page lives in its own file so this one stays readable
         from .demand_admin import PAGE
     except ImportError:
         from demand_admin import PAGE
-    return PAGE.replace("/*STATUSES*/", json.dumps(STATUSES)).replace("/*DISTRICTS*/", json.dumps(PLACES["districts"], ensure_ascii=False))
+    me = json.dumps(team.public(who)).replace("<", "\\u003c")  # a name cannot close the script tag
+    return PAGE.replace("/*ME*/", me).replace("/*PAGES*/", team.pages_json()).replace("/*STATUSES*/", json.dumps(STATUSES)).replace("/*DISTRICTS*/", json.dumps(PLACES["districts"], ensure_ascii=False))
 
 
-def admin(h, core, method, sub):
-    """Entry point from app.py for /admin/leads/<sub>, after the password check."""
+def admin(h, core, method, sub, who):
+    """Entry point from app.py for /admin/leads/<sub>, after the password check. `who` is the person signed in (team.py)."""
     if sub == "" and method in ("GET", "HEAD"):
+        if not team.may_call(who, "dash"):
+            return h.go_start(who)
         csp = (core.ADMIN_CSP.replace("default-src 'none';", "default-src 'none'; img-src 'self' data:; font-src https://fonts.gstatic.com;")
                .replace("style-src 'unsafe-inline'", "style-src 'unsafe-inline' https://fonts.googleapis.com"))  # QR codes are data: images
-        return h.send_bytes(200, "text/html; charset=utf-8", render_admin(core).encode("utf-8"), method == "HEAD", csp=csp)
+        return h.send_bytes(200, "text/html; charset=utf-8", render_admin(core, who).encode("utf-8"), method == "HEAD", csp=csp)
     if sub == "export.csv" and method in ("GET", "HEAD"):
+        if not team.allowed(who, "people", "edit"):
+            return h.not_allowed()
         name = "frescokart-signups-%s.csv" % _today_ist()
         return h.send_bytes(200, "text/csv; charset=utf-8", export_csv(core), method == "HEAD",
                             extra={"Content-Disposition": 'attachment; filename="%s"' % name})
@@ -1154,5 +1161,13 @@ def admin(h, core, method, sub):
         data, err = h.read_json()
         if err or not isinstance(data, dict):
             return h.send_json(413 if err == "size" else 400, {"ok": False, "error": err or "bad_request"})
-        return h.send_json(*admin_api(core, data))
+        act = str(data.get("action") or "")
+        if not team.may_call(who, act):
+            return h.not_allowed()
+        if act.startswith("team_"):
+            return h.send_json(*team.manage(core, data))
+        if act == "dash" and not team.allowed(who, "people"):
+            data["filter"] = {}  # or the number of matches would tell them who is on the list
+        code, out = admin_api(core, data)
+        return h.send_json(code, team.trim(out, who) if act == "dash" and code == 200 else out)
     h.send_json(404, {"ok": False, "error": "not_found"})
