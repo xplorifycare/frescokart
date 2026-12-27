@@ -51,10 +51,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit, urlunsplit
 
 try:  # imported as server.app (Vercel) or run as a script (python server/app.py)
-    from . import demand, market
+    from . import demand, market, model_admin
 except ImportError:
     import demand
     import market
+    import model_admin
 
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = Path(os.environ.get("FK_WEB_DIR") or ROOT.parent / "web").resolve()
@@ -103,7 +104,7 @@ STATIC_TYPES = {
     ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
     ".txt": "text/plain; charset=utf-8", ".webp": "image/webp", ".png": "image/png",
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml",
-    ".ico": "image/x-icon", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
+    ".ico": "image/x-icon", ".xml": "application/xml; charset=utf-8", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 }
 NO_CACHE_TYPES = {".html", ".js", ".css", ".webmanifest"}  # the app's code must update as soon as it changes
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -732,7 +733,12 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 return self.send_json(404, {"ok": False, "error": "not_found"})
             if path == "/admin/leads" or path.startswith("/admin/leads/"):
-                return demand.admin(self, CORE, method, self.sub_route("/admin/leads/")) if self.admin_ok() else None
+                if not self.admin_ok():
+                    return None
+                sub = self.sub_route("/admin/leads/")
+                if sub == "model" and method in ("GET", "HEAD"):
+                    return self.send_bytes(200, "text/html; charset=utf-8", model_admin.PAGE.encode("utf-8"), method == "HEAD", csp=model_admin.CSP)
+                return demand.admin(self, CORE, method, sub)
             if path == "/admin/market" or path.startswith("/admin/market/"):
                 return self.admin_market(method, self.sub_route("/admin/market/"))
             if path == "/admin" or path.startswith("/admin/"):

@@ -4,145 +4,158 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>FrescoKart: join the list for your place</title>
-<meta name="description" content="Fresh fish, meat and vegetables from shops near you, delivered home, starting place by place across Kerala. Join the list for your area. Shop owners and delivery riders can register too.">
+<title>Join FrescoKart | Free sign-up for homes, shops and riders</title>
+<link rel="canonical" href="https://frescokart.com/join/">
+<meta name="description" content="Join the FrescoKart list for your place in Kerala: homes, shop owners and delivery riders. Free, in 20 seconds, with no app and no OTP.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FrescoKart">
 <meta property="og:title" content="FrescoKart is coming to your area">
-<meta property="og:description" content="Fresh fish, meat and vegetables from your nearby shops, at your door. Join the list for your place. The places with the most homes go first.">
-<meta property="og:image" content="/join/og.png">
+<meta property="og:description" content="Fresh fish, meat and vegetables from your nearby shops, at your door. Join the list for your place. The places with the most sign-ups go first.">
+<meta property="og:image" content="https://frescokart.com/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/symbol-colour.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Noto+Sans+Malayalam:wght@500;600;700;800&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap">
-<link rel="preload" as="image" href="/img/stage-door.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&amp;family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,300&amp;family=Noto+Sans+Malayalam:wght@400;500;600;700;800&amp;display=swap">
 <link rel="stylesheet" href="/join/join.css">
 <script src="/join/early.js"></script>
 </head>
-<body>
+<body data-role="customer">
+<!-- The waiting-list page, before launch, in the same light bento look as the home page (web/home.css).
+     join.js: words in both languages, the form, the place picker, the board and what shows after joining.
+     motion.js: movement only; the page works the same without it. No inline scripts here: the site's rules (CSP) block them. -->
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="/join/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span>Fresco<span class="k">Kart</span></span></a>
-    <div class="lang" role="group" aria-label="Language">
+    <a class="brand" href="/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span>Fresco<span class="k">Kart</span></span></a>
+    <div class="lang" role="group" aria-label="Language"><i class="lang-dot" aria-hidden="true"></i>
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang="ml" aria-pressed="false" lang="ml">മലയാളം</button>
+      <button type="button" data-lang="ml" aria-pressed="false" lang="ml" aria-label="മലയാളം">മല</button>
     </div>
   </div>
 </header>
-<div class="board" aria-hidden="true" translate="no">
-  <span class="board-tag"><i></i><span data-t="board_tag">KERALA'S FAVOURITES</span></span>
-  <div class="board-roll"><div class="track"><span>MATHI · AYALA · NEYMEEN · CHEMMEEN · KARIMEEN · CHICKEN · MUTTON · TOMATO · ONION · CURRY LEAVES · COCONUT · EGGS · </span><span>MATHI · AYALA · NEYMEEN · CHEMMEEN · KARIMEEN · CHICKEN · MUTTON · TOMATO · ONION · CURRY LEAVES · COCONUT · EGGS · </span></div></div>
-</div>
 
 <div class="layout">
   <section class="hero" aria-labelledby="h1">
-    <img id="heroImg" class="hero-img" src="/img/stage-door.webp" alt="" width="1200" height="670" fetchpriority="high">
+    <img class="lines lines-a" src="/img/home/line-top.webp" alt="" width="1448" height="255" fetchpriority="low">
     <div class="hero-txt">
       <p class="pill"><span class="dot" aria-hidden="true"></span><span id="pill">Coming soon across Kerala</span></p>
-      <h1 id="h1">Fresh fish, meat and vegetables from shops near you. At your door.</h1>
-      <p class="lede" id="lede">We're starting place by place. The places with the most homes on the list go first.</p>
+      <h1 id="h1"><i id="h1a">Your nearby shops,</i> <b id="h1b">at your door.</b></h1>
+      <p class="lede" id="lede">Fish, meat and vegetables, delivered home. The places with the most sign-ups go first.</p>
     </div>
+    <!-- a round table with a home, a shop and a rider on it; it turns to whoever is signing up (body[data-role], --a) -->
+    <div class="tt" id="tt" aria-hidden="true"><div class="tt-sway"><div class="tt-in" id="ttIn">
+      <i class="slab s3"></i><i class="slab s2"></i><i class="slab s1"></i>
+      <svg class="disc" viewBox="0 0 360 360"><circle cx="180" cy="180" r="178" fill="#fff"/><g fill="none"><circle cx="180" cy="180" r="143" stroke="#0B5A36" stroke-width="46"/><circle cx="180" cy="180" r="143" stroke="#A8E63D" stroke-width="37"/><circle class="dash" cx="180" cy="180" r="143" stroke="#fff" stroke-width="3.500" stroke-dasharray="14 15.950"/></g></svg>
+      <div class="stand st-customer" data-for="customer"><i class="gs"></i><div class="fig"><img src="/img/home/house.webp" alt="" width="542" height="451" class="main"><img src="/img/home/fly-fish.webp" alt="" width="300" height="395" class="f fa"><img src="/img/home/fly-tomato.webp" alt="" width="162" height="163" class="f fb"><img src="/img/home/fly-leaf.webp" alt="" width="79" height="85" class="f fc"></div></div>
+      <div class="stand st-shop" data-for="shop"><i class="gs"></i><div class="fig"><img src="/img/home/shop-grocery.webp" alt="" width="480" height="388" class="main"><span class="note n1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 8h13l1 12h-15z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></span><span class="note n2"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 8h13l1 12h-15z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></span></div></div>
+      <div class="stand st-rider" data-for="rider"><i class="gs"></i><div class="fig"><img src="/img/home/rider.webp" alt="" width="506" height="754" class="main"><span class="note coin" translate="no">₹40</span></div></div>
+    </div></div></div>
   </section>
 
   <main class="col">
     <!-- people who signed up on a Meta Instant Form land here from its thank-you button (?src=meta-form-...): no second form -->
     <!-- "loading" keeps the card's shape (no jump) but hides its words until join.js knows the place and its group -->
-    <section id="fb" class="card done loading" hidden aria-live="polite">
-      <div class="done-head">
-        <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+    <section id="fb" class="done loading" hidden aria-live="polite">
+      <div class="burst" aria-hidden="true"><img src="/img/home/fly-fish.webp" alt="" width="300" height="395" class="b1" loading="lazy"><img src="/img/home/fly-tomato.webp" alt="" width="162" height="163" class="b2" loading="lazy"><img src="/img/home/fly-coconut.webp" alt="" width="320" height="235" class="b3" loading="lazy"><img src="/img/home/fly-chilli.webp" alt="" width="240" height="186" class="b4" loading="lazy"><img src="/img/home/fly-leaf.webp" alt="" width="79" height="85" class="b5" loading="lazy"><img src="/img/home/fly-leaf.webp" alt="" width="79" height="85" class="b6" loading="lazy"></div>
+      <div class="done-head"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></div>
         <h2 id="fb_title">You're on the list!</h2>
         <p id="fb_sub" class="sub">Thanks for signing up. We'll message you on WhatsApp before FrescoKart starts in your area.</p>
       </div>
-      <a id="fb_group" class="btn share" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg>
-        <span id="fb_group_t">Join the WhatsApp group</span></a>
+      <a id="fb_group" class="btn-go wide" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg><span id="fb_group_t">Join the WhatsApp group</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       <p id="fb_group_hint" class="brought">Updates about your area, one message a day at most</p>
-      <a id="fb_share" class="btn outline" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/></svg>
-        <span data-t="share_btn_customer">Invite neighbours on WhatsApp</span></a>
+      <a id="fb_share" class="btn-go wide white" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg><span data-t="share_btn_customer">Invite neighbours on WhatsApp</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       <button type="button" id="fb_mine" class="rowlink">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
         <span class="rl-txt"><b data-t="fb_mine">Get your own invite link</b><small data-t="fb_mine_s">See how many neighbours join through you</small></span>
         <span class="chev" aria-hidden="true">›</span>
       </button>
     </section>
 
-    <form id="form" class="card form" novalidate>
-      <div class="form-head">
-        <h2 data-t="form_t">Join the list</h2>
-        <span class="mono quick" data-t="form_q">20 SECONDS</span>
-      </div>
-
-      <fieldset class="step">
-        <legend><span class="n">1</span><span data-t="s1">I am a</span></legend>
-        <div class="roles">
-          <label class="role"><input type="radio" name="role" value="customer" checked>
-            <img src="/join/img/role-customer.webp" alt="" width="96" height="96"><span data-t="r_customer">Customer</span><i class="tick-s" aria-hidden="true"></i></label>
-          <label class="role"><input type="radio" name="role" value="shop">
-            <img src="/join/img/role-shop.webp" alt="" width="96" height="96"><span data-t="r_shop">Shop owner</span><i class="tick-s" aria-hidden="true"></i></label>
-          <label class="role"><input type="radio" name="role" value="rider">
-            <img src="/join/img/role-rider.webp" alt="" width="96" height="96"><span data-t="r_rider">Delivery rider</span><i class="tick-s" aria-hidden="true"></i></label>
-        </div>
+    <form id="form" class="form" novalidate>
+      <fieldset class="roles">
+        <legend class="sr" data-t="s1">I am a</legend><i class="role-dot" aria-hidden="true"></i>
+        <label class="role on"><input type="radio" name="role" value="customer" checked><span data-t="r_customer">Customer</span></label>
+        <label class="role"><input type="radio" name="role" value="shop"><span data-t="r_shop">Shop owner</span></label>
+        <label class="role"><input type="radio" name="role" value="rider"><span data-t="r_rider">Delivery rider</span></label>
       </fieldset>
 
-      <fieldset class="step">
-        <legend><span class="n">2</span><span data-t="s2">Where do you live?</span></legend>
-        <div id="locPick">
-          <label class="searchbar">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-            <input id="pin" class="pinfield" type="tel" inputmode="numeric" maxlength="6" autocomplete="postal-code" data-ph="pin_ph" placeholder="PIN code, e.g. 682024" aria-label="PIN code">
-          </label>
-          <div id="pinBox" hidden>
-            <p class="hint" id="pinMsg"></p>
-            <div id="pinPlaces" class="chips"></div>
-            <input id="pinOther" class="field" type="text" maxlength="60" data-ph="other_place_q" placeholder="Name of your place" hidden>
-          </div>
-          <button type="button" class="linkbtn" id="noPin" data-t="no_pin">Don't know your PIN? Choose district and place</button>
-          <div id="byDistrict" hidden>
-            <select id="district" class="field" aria-label="District"></select>
-            <div class="search" id="placeWrap" hidden>
-              <input id="placeQ" class="field" type="text" maxlength="60" autocomplete="off" data-ph="place_ph" placeholder="Type your place" aria-label="Place">
-              <div id="placeList" class="plist" role="listbox" hidden></div>
+      <!-- riders only: the same rates as the rider posters and ads, and the home page. Change them together. -->
+      <section id="pay" class="pay" aria-labelledby="pay_t" hidden>
+        <h3 id="pay_t" data-t="pay_t">What you earn</h3>
+        <p class="pay-big"><b translate="no">₹40</b><span data-t="pay_trip">Each trip, up to 8 km</span></p>
+        <ul class="pays">
+          <li><b translate="no">+₹10</b><span data-t="pay_shop">Each extra shop</span></li>
+          <li><b translate="no">+₹8</b><span data-t="pay_km">Each km after 8 km</span></li>
+          <li><b translate="no">100%</b><span data-t="pay_tips">Tips you keep</span></li>
+          <li><b translate="no">₹300</b><span data-t="pay_bonus">Bonus for your first 25 trips*</span></li>
+        </ul>
+        <p class="pay-fine" data-t="pay_fine">*When you complete 25 trips. T&amp;C apply.</p>
+      </section>
+
+      <div class="card" id="fields">
+        <div class="form-head">
+          <h2 data-t="form_t">Join the list</h2>
+          <span class="quick"><span class="steps" id="steps" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span data-t="form_q">20 seconds</span></span>
+        </div>
+
+        <fieldset class="step">
+          <legend id="s2">Where do you live?</legend>
+          <div id="locPick">
+            <label class="inp"><svg class="pin-i" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7-6.4 7-12a7 7 0 1 0-14 0c0 5.6 7 12 7 12Z"/><circle cx="12" cy="9.5" r="2.4"/></svg>
+              <input id="pin" class="pinfield" type="tel" inputmode="numeric" maxlength="8" autocomplete="postal-code" data-ph="pin_ph" placeholder="PIN code, e.g. 682024" aria-label="PIN code">
+            </label>
+            <div id="pinBox" hidden>
+              <p class="hint" id="pinMsg"></p>
+              <div id="pinPlaces" class="chips"></div>
+              <input id="pinOther" class="field" type="text" maxlength="60" data-ph="other_place_q" placeholder="Name of your place" hidden>
+            </div>
+            <button type="button" class="linkbtn" id="noPin" data-t="no_pin">Don't know your PIN? Choose your district</button>
+            <div id="byDistrict" hidden>
+              <select id="district" class="field" aria-label="District"></select>
+              <div class="search" id="placeWrap" hidden>
+                <input id="placeQ" class="field" type="text" maxlength="60" autocomplete="off" data-ph="place_ph" placeholder="Type your place" aria-label="Place">
+                <div id="placeList" class="plist" role="listbox" hidden></div>
+              </div>
             </div>
           </div>
-        </div>
-        <div id="locChosen" class="chosen" hidden>
-          <div class="chosen-top">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-            <div class="chosen-txt"><b id="locName"></b><small id="locSub"></small></div>
-            <button type="button" class="linkbtn" id="locChange" data-t="change">Change</button>
+          <div id="locChosen" class="chosen" hidden>
+            <div class="chosen-top">
+              <span class="pin3" aria-hidden="true"><i></i><img src="/img/home/pin.webp" alt="" width="240" height="385"></span>
+              <div class="chosen-txt"><b id="locName"></b><small id="locSub"></small></div>
+              <button type="button" class="mini" id="locChange" data-t="change">Change</button>
+            </div>
+            <div class="meter" id="locMeter"><span class="bar"><i></i></span><span class="meter-row"><span class="cnt" id="locCnt"></span><span class="rankline" id="locRank"></span></span></div>
           </div>
-          <div class="meter wide" id="locMeter"><span class="bar"><i></i></span><span class="cnt mono" id="locCnt"></span></div>
-          <p class="rankline" id="locRank"></p>
-        </div>
-        <p class="err" id="e_area" role="alert" hidden></p>
-      </fieldset>
+          <p class="err" id="e_area" role="alert" hidden></p>
+        </fieldset>
 
-      <fieldset class="step">
-        <legend><span class="n">3</span><span data-t="s3">My WhatsApp number</span></legend>
-        <label class="phone"><span class="cc">+91</span>
-          <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210" aria-label="WhatsApp number"></label>
-        <p class="err" id="e_phone" role="alert" hidden></p>
-        <input id="name" class="field" type="text" maxlength="60" autocomplete="given-name" data-ph="name_ph" placeholder="Your name (optional)" aria-label="Your name">
-        <label class="consent"><input type="checkbox" id="consent">
-          <span><span data-t="consent">Send me updates on WhatsApp about FrescoKart in my area. I can stop anytime.</span> <a href="/privacy.html" data-t="privacy">Privacy</a></span></label>
-        <p class="err" id="e_consent" role="alert" hidden></p>
-        <input class="hp" id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      </fieldset>
+        <fieldset class="step">
+          <legend data-t="s3">My WhatsApp number</legend>
+          <label class="inp phone"><span class="cc" translate="no">+91</span>
+            <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" placeholder="98765 43210" aria-label="WhatsApp number"><i class="ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></label>
+          <p class="err" id="e_phone" role="alert" hidden></p>
+          <input id="name" class="field" type="text" maxlength="60" autocomplete="given-name" data-ph="name_ph" placeholder="Your name (optional)" aria-label="Your name">
+          <label class="consent"><input type="checkbox" id="consent">
+            <span><span data-t="consent">Send me updates on WhatsApp about FrescoKart in my area. I can stop anytime.</span> <a href="/privacy.html" data-t="privacy">Privacy</a></span></label>
+          <p class="err" id="e_consent" role="alert" hidden></p>
+          <input class="hp" id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        </fieldset>
 
-      <button class="cta" type="submit" id="submit">Join the list</button>
-      <p class="err center" id="e_form" role="alert" hidden></p>
-      <ul class="trust">
-        <li data-t="trust1">No app</li><li data-t="trust2">No OTP</li><li data-t="trust3">Stop anytime</li>
-      </ul>
+        <button class="btn-go wide cta" type="submit" id="submit"><span id="submit_t">Join the list</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+        <p class="err center" id="e_form" role="alert" hidden></p>
+        <ul class="trust">
+          <li data-t="trust1">No app</li><li data-t="trust2">No OTP</li><li data-t="trust3">Stop anytime</li>
+        </ul>
+      </div>
     </form>
 
-    <section id="done" class="card done" hidden aria-live="polite">
-      <div class="done-head">
-        <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+    <section id="done" class="done" hidden aria-live="polite">
+      <div class="burst" aria-hidden="true"><img src="/img/home/fly-fish.webp" alt="" width="300" height="395" class="b1" loading="lazy"><img src="/img/home/fly-tomato.webp" alt="" width="162" height="163" class="b2" loading="lazy"><img src="/img/home/fly-coconut.webp" alt="" width="320" height="235" class="b3" loading="lazy"><img src="/img/home/fly-chilli.webp" alt="" width="240" height="186" class="b4" loading="lazy"><img src="/img/home/fly-leaf.webp" alt="" width="79" height="85" class="b5" loading="lazy"><img src="/img/home/fly-leaf.webp" alt="" width="79" height="85" class="b6" loading="lazy"></div>
+      <div class="done-head"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></div>
         <h2 id="d_title"></h2>
         <p id="d_sub" class="sub"></p>
       </div>
@@ -152,66 +165,90 @@
         <span class="bar"><i id="d_bar"></i></span>
         <p class="prog-left" id="d_left"></p>
       </div>
-      <a id="share" class="btn share" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg>
-        <span id="share_text">Invite neighbours on WhatsApp</span></a>
+      <a id="share" class="btn-go wide" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg><span id="share_text">Invite neighbours on WhatsApp</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       <div class="linkrow">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
-        <span class="mono" id="mylink" translate="no"></span>
-        <button id="copy" class="copybtn" type="button" data-t="copy">Copy</button>
+        <span class="lnk" id="mylink" translate="no"></span>
+        <button id="copy" class="mini" type="button" data-t="copy">Copy</button>
       </div>
       <p id="brought" class="brought"></p>
       <a id="group" class="rowlink" target="_blank" rel="noopener">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/></svg></span>
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.6 19z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 5l1.2-1.2 2 1-.4 1.4c-3.8.4-7.6-3.4-7.2-7.2l1.4-.4 1 2z"/></svg></span>
         <span class="rl-txt"><b id="group_t"></b><small id="group_hint"></small></span>
         <span class="chev" aria-hidden="true">›</span>
       </a>
     </section>
 
-    <section id="more" class="card more" hidden>
-      <div class="more-head"><h3 data-t="m_title">Help us start right</h3><span class="mono quick" data-t="m_time">30 SEC</span></div>
+    <section id="more" class="more" hidden>
+      <div class="more-head"><h3 data-t="m_title">Help us start right</h3><span class="tagp" data-t="m_time">30 seconds</span></div>
       <p class="hint" id="m_sub" data-t="m_sub">A few quick questions. They decide which shops we bring first.</p>
-      <button type="button" class="btn outline" id="more_open" data-t="m_open">Answer now</button>
+      <button type="button" class="btn-in" id="more_open" data-t="m_open">Answer now</button>
       <div id="more_form" hidden>
         <div id="more_body"></div>
-        <button class="cta green" type="button" id="more_save" data-t="save">Save answers</button>
+        <button class="btn-in dark" type="button" id="more_save" data-t="save">Save answers</button>
       </div>
       <p id="more_msg" class="okmsg" role="status" hidden></p>
     </section>
 
     <p class="again" id="again_wrap" hidden><button id="again" type="button" data-t="again">Sign up another number</button></p>
-
-    <section class="card race" id="race">
-      <div class="race-head">
-        <div><h3 id="race_t">Which place gets FrescoKart first?</h3>
-        <p class="hint" id="race_s">Top places in Kerala right now</p></div>
-        <span class="live-tag mono"><i></i>LIVE</span>
-      </div>
-      <ol id="raceList" class="racelist"></ol>
-      <div id="raceEmpty" class="race-empty" hidden>
-        <img src="/img/stage-harbour.webp" alt="" width="1200" height="670" loading="lazy">
-        <p id="race_empty">No place on the board yet. Yours could be the first.</p>
-      </div>
-      <details class="dists"><summary data-t="all_d">All districts</summary><div id="distList" class="distlist"></div></details>
-    </section>
-
-    <section class="how">
-      <h3 data-t="how_t">How it works</h3>
-      <ol>
-        <li><img src="/img/stage-order.webp" alt="" width="1200" height="670" loading="lazy"><div><span class="n">1</span><b data-t="how1">Join the list for your place.</b><p data-t="how1s">Takes 20 seconds on your phone.</p></div></li>
-        <li><img src="/img/weighing.webp" alt="" width="1200" height="670" loading="lazy"><div><span class="n">2</span><b data-t="how2">Tell us the shops you trust.</b><p data-t="how2s">We bring your fish stall, butcher and vegetable shop on.</p></div></li>
-        <li><img src="/img/stage-door.webp" alt="" width="1200" height="670" loading="lazy"><div><span class="n">3</span><b data-t="how3">Your place reaches its goal, we start.</b><p data-t="how3s">You hear first on WhatsApp. Fresh to your door.</p></div></li>
-      </ol>
-    </section>
   </main>
 </div>
 
+<section class="sec" id="race" aria-labelledby="race_t">
+  <div class="wrap">
+    <div class="tile race">
+      <div class="race-l">
+        <span class="live"><i></i><span data-t="live">Live now</span></span>
+        <h2 id="race_t"><i id="race_a">Which place gets</i> <b id="race_b">FrescoKart first?</b></h2>
+        <p class="hint" id="race_s">Top places in Kerala right now</p>
+        <p class="mixkey" id="mixKey"></p>
+        <ol id="raceList" class="racelist"></ol>
+        <div id="raceEmpty" class="race-empty" hidden><p id="race_empty">No place on the board yet. Yours could be the first.</p></div>
+        <details class="dists"><summary><span data-t="all_d">All districts</span><i aria-hidden="true"></i></summary><div id="distList" class="distlist"></div></details>
+      </div>
+      <div class="race-r" aria-hidden="true"><div class="map3" id="map3"><div class="map-in"><img src="/img/home/kerala.svg" alt="" width="300" height="528" loading="lazy"><div class="map-pins" id="mapPins"></div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="how" aria-labelledby="h-how">
+  <div class="wrap">
+    <h2 id="h-how" class="rise"><i data-t="how_a">Three small steps</i> <b data-t="how_b">to get it started.</b></h2>
+    <ol class="bento b-how">
+      <li class="tile step-t st1" data-play><div class="demo" aria-hidden="true"><div class="d-pin" translate="no"><i>6</i><i>9</i><i>1</i><i>0</i><i>0</i><i>1</i></div><div class="d-found"><img src="/img/home/pin.webp" alt="" width="240" height="385" loading="lazy"><b data-t="d_kollam">Kollam</b><span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div></div><div class="t-txt"><h3 id="how1">Join the list for your place.</h3><p id="how1s">Takes 20 seconds on your phone.</p></div></li>
+      <li class="tile step-t st2" data-play>
+        <div class="demo for-customer" aria-hidden="true"><ul class="d-shops"><li><img src="/img/home/shop-fish.webp" alt="" width="480" height="389" loading="lazy"><b data-t="s_fish">Fish stall</b><span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></li><li><img src="/img/home/shop-meat.webp" alt="" width="411" height="338" loading="lazy"><b data-t="s_meat">Butcher</b><span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></li><li><img src="/img/home/shop-veg.webp" alt="" width="426" height="348" loading="lazy"><b data-t="s_veg">Vegetable shop</b><span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></li></ul></div>
+        <div class="demo for-work" aria-hidden="true"><div class="d-call"><i></i><i></i><i></i><b><svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor"><path d="M6.600 10.800a15 15 0 0 0 6.600 6.600l2.200-2.200a1 1 0 0 1 1-.250 11.400 11.400 0 0 0 3.600.570 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1c0 1.250.200 2.450.570 3.570a1 1 0 0 1-.250 1.020z"/></svg></b></div><div class="d-found still-on"><img src="/img/symbol-colour.svg" alt="" width="20" height="19"><b translate="no">FrescoKart</b></div></div>
+        <div class="t-txt"><h3 id="how2">Tell us the shops you trust.</h3><p id="how2s">We invite them first.</p></div></li>
+      <li class="tile step-t st3" data-play>
+        <div class="demo for-customer" aria-hidden="true"><div class="d-goal"><svg viewBox="0 0 160 92"><path d="M12 82a68 68 0 0 1 136 0" pathLength="100"/><path class="g-on" d="M12 82a68 68 0 0 1 136 0" pathLength="100"/></svg><img src="/img/home/house.webp" alt="" width="542" height="451" loading="lazy"></div><div class="d-msg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.500a8 8 0 0 1-11.600 7.100L4 20l1.400-4.200A8 8 0 1 1 20 11.500Z"/><path d="m9 11.800 2.200 2.200 4-4.400"/></svg><span data-t="d_msg">We're starting in your place!</span></div></div>
+        <div class="demo for-shop" aria-hidden="true"><div class="d-orders"><img src="/img/home/shop-grocery.webp" alt="" width="480" height="388" loading="lazy"><span class="o1"><img src="/img/home/tomatoes.webp" alt="" width="240" height="240" loading="lazy"></span><span class="o2"><img src="/img/home/coconut.webp" alt="" width="240" height="240" loading="lazy"></span><span class="o3"><img src="/img/home/mackerel.webp" alt="" width="240" height="240" loading="lazy"></span></div></div>
+        <div class="demo for-rider" aria-hidden="true"><div class="d-hours"><span data-t="t_morning">Morning</span><span data-t="t_afternoon">Afternoon</span><span data-t="t_evening">Evening</span></div><div class="d-road"><i></i><img src="/img/home/rider.webp" alt="" width="506" height="754" loading="lazy"></div></div>
+        <div class="t-txt"><h3 id="how3">Your place reaches its goal, we start.</h3><p id="how3s">You hear first on WhatsApp.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="last" id="last" aria-labelledby="h-last">
+  <svg class="tide" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120V64C220 8 420 0 720 40s520 44 720-8V120Z"/></svg>
+  <div class="last-in">
+    <h2 id="h-last" class="rise"><i data-t="last_a">Be the first</i> <b data-t="last_b">in your area.</b></h2>
+    <p data-t="last_s">The more homes join, the sooner we start there.</p>
+    <button type="button" class="btn-go" id="last_btn" data-top><span class="cta-t">Join the list</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+  </div>
+  <img src="/img/home/rider.webp" alt="" width="506" height="754" class="last-ride" id="lastRide" loading="lazy">
+  <img class="lines lines-b" src="/img/home/line-low.webp" alt="" width="1065" height="290" loading="lazy">
+  <img class="lines lines-c" src="/img/home/line-top.webp" alt="" width="1448" height="255" loading="lazy">
+</section>
+
 <footer class="foot">
-  <a class="brand small" href="/join/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="22" height="21"><span>Fresco<span class="k">Kart</span></span></a>
-  <p><a id="f_wa" href="https://wa.me/918157863503" target="_blank" rel="noopener" data-t="f_wa">WhatsApp us</a> · <a href="/privacy.html" data-t="f_privacy">Privacy</a></p>
+  <a class="brand small" href="/" aria-label="FrescoKart" translate="no"><img src="/img/symbol-colour.svg" alt="" width="22" height="21"><span>Fresco<span class="k">Kart</span></span></a>
+  <ul class="links"><li><a id="f_wa" href="https://wa.me/918157863503" target="_blank" rel="noopener" data-t="f_wa">WhatsApp us</a></li><li><a href="https://www.instagram.com/frescokart" target="_blank" rel="noopener">Instagram</a></li><li><a href="https://www.facebook.com/frescokart.india" target="_blank" rel="noopener">Facebook</a></li><li><a href="/privacy.html" data-t="f_privacy">Privacy</a></li></ul>
   <p class="made" data-t="made">Made in Kerala</p>
 </footer>
+
+<div class="stick" id="stick"><button type="button" class="btn-go wide" data-top><span class="cta-t">Join the list</span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button></div>
 <noscript><p class="noscript">This page needs JavaScript. You can also join on WhatsApp: +91 81578 63503.</p></noscript>
 <script src="/join/join.js"></script>
+<script src="/join/motion.js"></script>
 </body>
 </html>

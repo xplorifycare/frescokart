@@ -1,14 +1,19 @@
 # FrescoKart
 
-Website and server for FrescoKart, a marketplace of nearby shops in Kerala: fish, meat, vegetables and groceries from the shops people already trust, in one order and one delivery.
+**[FrescoKart](https://frescokart.com) is a marketplace of nearby shops in Kerala, India.** People order fish, meat, vegetables and groceries from several shops near them in one order, and one local rider delivers it all. It is getting ready to launch, place by place, and homes, shop owners and riders can join the list for their area.
 
-Before launch, the home page explains the idea and every button leads to the waiting list at `/join/`, where customers, shop owners and riders sign up by area. The earlier ready-to-cook fish kit service (Kochi) is paused and comes back later: its page is kept as `frescokart-landing.html` and the kit app at `/app/` shows a "paused" screen. Sign-ups and orders are saved on a server and read on password-protected admin pages.
+- Website: <https://frescokart.com> (Malayalam: <https://frescokart.com/ml/>)
+- Join the list: <https://frescokart.com/join/>
+- Instagram: [@frescokart](https://www.instagram.com/frescokart) · Facebook: [frescokart.india](https://www.facebook.com/frescokart.india)
+
+This repository holds the website and its server. Before launch, every button on the home page leads to the waiting list at `/join/`. Sign-ups and orders are saved on a server and read on password-protected admin pages. The page of an earlier service (ready-to-cook kits, paused) is kept unpublished as `frescokart-landing.html`.
 
 ## What is in this repository
 
 | Path | What it is |
 | --- | --- |
 | `web/` | The site visitors see: the home page (`index.html`, `home.css`, `home.js`, written by hand, English and Malayalam), `privacy.html` and `img/`. |
+| `build_search.py` | Writes what search engines read: the business facts in `web/index.html`, the Malayalam page `web/ml/`, `sitemap.xml` and `robots.txt`. Run it after changing the home page or its words. |
 | `web/join/` | The waiting list at `/join/` for the pre-launch demand test: customers, shop owners and riders sign up by area. |
 | `web/app/` | The customer app at `/app/` (shops marketplace): shops near you, one basket from several shops, pay on delivery, live order. Installable from the browser. Before any shop is added it shows a "coming soon" screen with the join list. |
 | `kits-app/` | The earlier ready-to-cook kit app, parked here (not served) for when kits come back. `menu.js` is generated. |
@@ -41,7 +46,7 @@ On Vercel the page and the API live in one project. The data is kept in a Postgr
 5. **Add the database.** Open the project, go to Storage, create a Neon (Postgres) database, then Connect Project and tick Development, Preview and Production. Vercel adds `DATABASE_URL` for you.
 6. **Redeploy** so the new settings are used: Deployments, the latest one, the three-dot menu, Redeploy.
 7. **Check it.** Open `https://your-project.vercel.app/api/health?deep=1`. You should see `{"ok": true, "db": "postgres"}`. Place a test order on the site, then open `/admin` (user `admin`) and look for it.
-8. **Add your domain** under Settings, Domains, and point your ads at it.
+8. **Add your domain** under Settings, Domains, and point your ads at it. The live site is at <https://frescokart.com>; `vercel.json` forwards the old `frescokart.vercel.app` pages there, except `/api/`, which the lead sheet's script still calls at the old address.
 
 Until a database is connected, `/api/health` says so and the page quietly falls back to opening WhatsApp with the order written out, so nothing breaks.
 
@@ -72,7 +77,7 @@ The earlier kit app (kits, fish, cook-along mode) is parked in `kits-app/`. To b
 
 **Phone alerts (Telegram).** Create a bot with @BotFather, add its token as `FK_TG_TOKEN` in Vercel and redeploy, press Start in the bot, then press "Find my chat" on `/admin/leads`. Every sign-up then reaches your phone, and Vercel Cron sends a summary each evening around 9 PM IST (`crons` in `vercel.json`). Set `CRON_SECRET` in Vercel so nobody else can trigger it.
 
-**Share preview.** WhatsApp shows `web/join/og.png` when someone shares the link.
+**Share preview.** WhatsApp shows `web/img/og.jpg` when someone shares the link.
 
 **Kerala places.** `web/join/data/places.json` and `server/kerala_places.py` come from the Department of Posts PIN directory on data.gov.in (5,057 post offices, 1,427 PIN areas). Run `python build_places.py` to refresh them; it takes 15 minutes or more because the site only gives 10 rows per request. Place names use postal spellings (Edapally, Calicut); the page's search ignores doubled letters, so "edappally" still finds Edapally.
 
