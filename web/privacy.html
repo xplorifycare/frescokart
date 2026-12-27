@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
-<!-- Plain-language template for the first launch. Have a lawyer check it before you run ads. If you add ad tracking
-     (Meta Pixel, Google Ads tag, analytics), update the "Cookies and tracking" section. -->
+<!-- Written from what the code stores (server/demand.py, server/market.py, web/join, web/app, web/partner, web/rider).
+     When one of those starts or stops keeping something, change it here too, with the date. Ad tracking (Meta Pixel, Google
+     Ads tag, analytics) would change "On your phone". Not legal advice: have someone who knows the DPDP Act read it. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
@@ -19,52 +20,101 @@ h1{font:800 clamp(34px,6vw,52px)/1.02 "Bricolage Grotesque",system-ui,sans-serif
 h2{font:800 22px/1.2 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.03em;margin:38px 0 8px}
 p,li{color:#2B3830}
 ul{padding-left:22px}li{margin:6px 0}
+h3{font:700 17px/1.4 "Plus Jakarta Sans",system-ui,sans-serif;margin:24px 0 4px}
+h3+ul{margin-top:4px}
+.short{background:#E9F5EC;border-radius:24px;padding:20px 24px;margin:26px 0 0}
+.short h2{margin:0 0 6px}.short ul{margin:0}
 .muted{color:var(--muted);font-size:15px}
-a{color:var(--green)}
+a{color:var(--green)}a[href*="wa.me"]{white-space:nowrap}
+li ul{margin-top:4px}
 hr{border:0;border-top:1px solid var(--line);margin:36px 0}
 </style>
 <main>
   <a class="brand" href="./"><img src="img/symbol-colour.svg" alt=""><span>Fresco<span class="k">Kart</span></span></a>
   <h1>Privacy notice</h1>
-  <p class="muted">Last updated 21 November 2026. FrescoKart is a working name, so this notice is short and plain.</p>
+  <p class="muted">Last updated 27 December 2026.</p>
+
+  <section class="short" aria-labelledby="short">
+    <h2 id="short">The short version</h2>
+    <ul>
+      <li>We use your details to tell you when FrescoKart starts in your area and, once we open, to deliver your order.</li>
+      <li>We do not sell them and we do not give them to advertisers.</li>
+      <li>You can see, correct or delete them any time by messaging us on WhatsApp.</li>
+    </ul>
+  </section>
 
   <h2>Who we are</h2>
-  <p>We are the team behind FrescoKart, a delivery service for ready-to-cook fish kits in Kochi. You can reach us on WhatsApp at <a href="https://wa.me/919995136137">+91 99951 36137</a>.</p>
+  <p>FrescoKart is an online marketplace for shops in Kerala. You order fish, meat, vegetables and groceries from several nearby shops in one order, and one rider brings it all to your door. We have not opened yet. For now we are making a waiting list of homes, shops and riders, area by area.</p>
+  <p>You can reach us on WhatsApp at <a href="https://wa.me/919995136137">+91 99951 36137</a>.</p>
 
   <h2>What we collect</h2>
+  <h3>When you join the waiting list</h3>
   <ul>
-    <li><b>Your mobile number</b>, when you place an order or ask us to message you when we reach your area.</li>
-    <li><b>Your name, house name or landmark and a note</b>, only if you choose to give them.</li>
-    <li><b>Your area and what you ordered</b>, including quantities and prices shown to you.</li>
-    <li><b>Which area you tapped</b> on the page, even if you do not leave a number. We count this once per visitor per area per day.</li>
-    <li><b>On our waiting list</b> (the "Join the list" page): whether you are a customer, a shop owner or a delivery rider, your area, and anything you choose to add, such as what you buy, the shops you buy from, your flat or street, your shop's name or your vehicle. You also get a personal share link, and we count how many people joined with it.</li>
-    <li><b>How you found us</b>, for example the ad or link you came from, and your browser type. We do not store your IP address. We keep a scrambled code that changes every day, only so the same visitor is not counted many times.</li>
+    <li><b>What we need:</b> your WhatsApp number, your area, and whether you are a customer, a shop owner or a delivery rider.</li>
+    <li><b>What you choose to add:</b> your name. For homes, what you buy and how often, the shops you buy from, your flat or street, and whether you would order in our first week. For shops, the shop's name, what you sell, whether you deliver and when we can visit. For riders, your vehicle, whether you have a licence and when you can ride.</li>
+    <li><b>Invites:</b> you get your own link to share. We note who joined through it. People who open it can see your area, not your name or number.</li>
+  </ul>
+  <h3>When you order, once we open</h3>
+  <ul>
+    <li>Your mobile number, area and address, and your name and a note if you add them.</li>
+    <li>What you ordered and from which shops, the price, any tip, and whether you pay by cash or UPI. You pay in your own UPI app, so we never see your UPI PIN.</li>
+  </ul>
+  <h3>If you sell or ride with us</h3>
+  <ul>
+    <li><b>Shops:</b> the shop's name, address and phone number, the food licence (FSSAI) number if you give it, your items and prices, your orders, and what we owe and pay you.</li>
+    <li><b>Riders:</b> your name and phone number, your trips, the cash you collect, and your pay and tips.</li>
+    <li>The PIN you use to open the app is stored in scrambled form.</li>
+  </ul>
+  <h3>When you message us, or fill in our form on Facebook or Instagram</h3>
+  <ul>
+    <li>What you write to us on WhatsApp, Instagram or Facebook, and your number if you share it there.</li>
+    <li>What you enter in our forms. Meta, the company that runs Facebook and Instagram, passes it to us.</li>
+  </ul>
+  <h3>Automatically, when you use our site</h3>
+  <ul>
+    <li>How you found us, for example the ad or link you came from, and your phone or browser type when you join or order.</li>
+    <li>We do not save your IP address. We save a scrambled code made from it, which changes every day, so we don't count the same visitor many times and can stop misuse.</li>
   </ul>
 
   <h2>Why we use it</h2>
   <ul>
-    <li>To confirm your order, the price and your delivery time.</li>
-    <li>To message you when we start delivering in your area, if you asked us to.</li>
-    <li>To see which areas want us most, so we open where it makes sense, and to tell you how your area is doing.</li>
-    <li>To ask the shops our customers named whether they want to join, and to call shop owners and riders who registered. We tell a shop how many customers asked for it, never who they are.</li>
-    <li>To fix problems with the page and with your order.</li>
+    <li>To message you about FrescoKart in your area, and to tell you when we start there.</li>
+    <li>To see which areas want us most, so we open where it makes sense. Our site shows how many homes, shops and riders have joined in each area, never who they are.</li>
+    <li>To invite the shops our customers named. We tell a shop how many customers asked for it, never who they are.</li>
+    <li>To call or visit shop owners and call riders who registered.</li>
+    <li>To pack and deliver your order, take payment, sort out problems, and pay shops and riders.</li>
+    <li>To keep the site and the apps working and to stop misuse.</li>
   </ul>
-  <p>We contact you only about these things, by WhatsApp or phone. We do not sell your details and we do not give them to advertisers.</p>
+  <p>We contact you only about these things, by WhatsApp or phone.</p>
 
   <h2>Who can see it</h2>
-  <p>The FrescoKart team can see it, and so can the company that hosts our server. When someone joins the waiting list, the team gets a short alert with their name, number and area through the Telegram messaging app. If you filled in one of our forms on Facebook or Instagram, Meta passes us what you entered there. If we use a rider or a delivery partner for your order, they see your name, address and phone number for that delivery only.</p>
+  <ul>
+    <li><b>The FrescoKart team.</b></li>
+    <li><b>The shops in your order</b> see their items, your area and your note. They do not see your name, number or address.</li>
+    <li><b>Your rider</b> sees your name, number, address and note, from when they take your order until it is delivered. They may open your address in Google Maps to find you.</li>
+    <li><b>Customers</b> see each shop's name, area and address in the app, and the name and number of the rider bringing their order. Riders also see the phone number of each shop they collect from, and shops see the rider's name.</li>
+    <li><b>Companies whose tools we use,</b> only to run FrescoKart. Some of them may keep data outside India.
+      <ul>
+        <li>The companies that host our site and its database.</li>
+        <li>Telegram: it sends our team an alert with your name, number and area when you join the waiting list.</li>
+        <li>Google: what you enter in our Facebook and Instagram forms goes into a Google Sheet, and our pages load their fonts from Google.</li>
+        <li>Meta: it runs WhatsApp, Instagram and Facebook.</li>
+      </ul></li>
+  </ul>
+  <p>If you join one of our WhatsApp groups, other members may see your number. Followers of our WhatsApp channel cannot see each other's numbers.</p>
 
   <h2>How long we keep it</h2>
-  <p>We keep your details only as long as we need them for the reasons above. If we stop delivering in your area, we delete the sign-ups for that area.</p>
+  <p>We keep your details only as long as we need them for the reasons above. If we stop delivering in your area, we delete the sign-ups for that area. We may need to keep order and payment records longer, for our accounts.</p>
 
   <h2>Your choices</h2>
   <ul>
-    <li>Ask us to show you, correct or delete your details by messaging us on WhatsApp.</li>
-    <li>Withdraw your consent at any time. Reply STOP to any message, or tell us on WhatsApp.</li>
+    <li><b>See, correct or delete:</b> message us on WhatsApp at <a href="https://wa.me/919995136137">+91 99951 36137</a> and ask.</li>
+    <li><b>Stop our messages:</b> reply STOP to any message. You can take back your consent at any time.</li>
   </ul>
 
-  <h2>Cookies and tracking</h2>
-  <p>This page does not use advertising cookies. It may keep a small note in your browser for the current visit, so your area vote is not sent twice.</p>
+  <h2>On your phone</h2>
+  <p>We do not use advertising cookies or ad trackers. Our site and apps keep small notes in your phone's browser so they work better for you: your language, your place on the waiting list and, in the customer app, your name, number, addresses, basket, saved items, shopping list and past orders. Shops and riders stay signed in for up to 30 days.</p>
+  <p>To remove these from the customer app, open your page there and tap <b>Clear my details from this phone</b>. That clears only your phone. To delete what we hold, message us.</p>
 
   <hr>
   <p class="muted">Questions about this notice? Message us on <a href="https://wa.me/919995136137">WhatsApp</a>.</p>
