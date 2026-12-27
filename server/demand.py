@@ -81,6 +81,9 @@ for _name, _zi, _di in PLACES["places"]:
     PLACE_PINS[(D_IDS[_di], _name.lower())].append(_pin)
     NAME_PINS[_name.lower()].append(_pin)
 
+# The number used until 27 December 2026. Settings saved on the admin page before then still hold it.
+OLD_WA = "918157863503"
+
 # Starting targets. Change them on the admin page, not here.
 DEFAULTS = {
     "default_target": 100,  # homes an area needs on the list before it counts as ready
@@ -88,7 +91,7 @@ DEFAULTS = {
     "shop_target": 5,       # shops per area
     "rider_target": 6,      # riders per area
     "groups": {},           # WhatsApp invite links: a PIN, a district id, or "_shop" / "_rider" / "_all"
-    "support_wa": "918157863503",
+    "support_wa": "919995136137",
     "tg_chat": "",
 }
 
@@ -150,6 +153,8 @@ def settings(c):
         saved = {}
     if isinstance(saved, dict):
         s.update({k: v for k, v in saved.items() if k in DEFAULTS})
+    if s["support_wa"] == OLD_WA:
+        s["support_wa"] = DEFAULTS["support_wa"]
     return s
 
 

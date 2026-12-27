@@ -25,7 +25,7 @@ When the page is served by this server, it finds `/api/health` and switches on s
 
 When the page is opened anywhere else (the artifact preview, a plain static host, a file on disk), there is no server to answer, so the form falls back to WhatsApp click-to-chat. Nothing breaks, but nothing is saved either. **Point your ads at the server's address, not at a preview link.**
 
-The business WhatsApp number is `918157863503` (country code, then the number). It is the `WA` value at the top of the script in `frescokart-landing.html` and is also written in `web/privacy.html`. Change it in both files, then run `python build_site.py`.
+The business WhatsApp number is `919995136137` (country code, then the number). It is the `WA` value at the top of the script in `frescokart-landing.html` and is also written in `web/privacy.html`. Change it in both files, then run `python build_site.py`.
 
 ## Track ads by locality
 

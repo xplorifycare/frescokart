@@ -49,8 +49,8 @@ def facts(site, lang, title, desc, t):
            "description": "FrescoKart is a marketplace of nearby shops in Kerala, India. People order fish, meat, vegetables and groceries "
                           "from several shops near them in one order, delivered once by a local rider. It is getting ready to launch, place by place.",
            "areaServed": {"@type": "State", "name": "Kerala", "containedInPlace": {"@type": "Country", "name": "India"}},
-           "contactPoint": {"@type": "ContactPoint", "contactType": "customer support", "telephone": "+91-81578-63503",
-                            "url": "https://wa.me/918157863503", "availableLanguage": ["en", "ml"]},
+           "contactPoint": {"@type": "ContactPoint", "contactType": "customer support", "telephone": "+91-99951-36137",
+                            "url": "https://wa.me/919995136137", "availableLanguage": ["en", "ml"]},
            "sameAs": ["https://www.instagram.com/frescokart", "https://www.facebook.com/frescokart.india"]}
     web = {"@type": "WebSite", "@id": site + "/#site", "name": "FrescoKart", "alternateName": "Fresco Kart", "url": site + "/",
            "inLanguage": ["en", "ml"], "publisher": {"@id": site + "/#org"}}

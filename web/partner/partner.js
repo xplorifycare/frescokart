@@ -136,7 +136,7 @@
         <label class="field">PIN<input class="input" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="4 to 6 digits" required></label>
         <p class="err" id="lg-err" role="alert" style="margin:10px 0 0"></p>
         <button class="btn dark split" style="margin-top:12px"><span>Log in</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button>
-        <p class="hint" style="margin:14px 0 0;text-align:center">New shop, or forgot the PIN? WhatsApp FrescoKart on +91 81578 63503.</p>
+        <p class="hint" style="margin:14px 0 0;text-align:center">New shop, or forgot the PIN? WhatsApp FrescoKart on +91 99951 36137.</p>
       </div></form>`);
     var f = document.getElementById("lg");
     f.onsubmit = function (e) {
@@ -378,7 +378,7 @@
       <div class="note s" style="margin-top:14px">${icon("check", 20)}<span>FrescoKart marks each payment here with its reference. Check it against your bank.</span></div>
       <section class="card flush" style="margin-top:12px">
         ${FK.install.possible() ? h`<button class="row" data-act="install" style="width:100%;text-align:left">${icon("box", 20)}<span class="t14">Add this app to the home screen</span>${icon("next", 18)}</button>` : ""}
-        <a class="row" href="${FK.tel("+918157863503")}">${icon("phone", 20)}<span class="t14">Call FrescoKart</span>${icon("next", 18)}</a>
+        <a class="row" href="${FK.tel("+919995136137")}">${icon("phone", 20)}<span class="t14">Call FrescoKart</span>${icon("next", 18)}</a>
         <button class="row" data-act="logout" style="width:100%;text-align:left;color:var(--muted)">${icon("logout", 20)}<span class="t14">Log out of this phone</span><span></span></button>
       </section></div>`);
     Promise.all([loadMe(), api("/api/m/shop/money")]).then(function (r) {

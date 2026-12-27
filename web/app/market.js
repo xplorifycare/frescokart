@@ -852,7 +852,7 @@
       })}${spots.length < 3 ? h`<button class="merow" data-act="spot" data-l=""><span class="hi">${icon("plus", 20)}</span><span class="stack" style="flex:1"><b class="h3">Add ${spots.length ? "another" : "an address"}</b><span class="t13 muted">Home, work or a friend’s place</span></span></button>` : ""}</section>
       <div class="sechead"><h2><i>Help</i> and more</h2></div>
       <section class="card flush" style="padding:0 6px 0 8px">
-        ${row("https://wa.me/918157863503?text=" + encodeURIComponent("Hi FrescoKart, I need help."), "chat", "Message us", "FrescoKart on WhatsApp", true)}
+        ${row("https://wa.me/919995136137?text=" + encodeURIComponent("Hi FrescoKart, I need help."), "chat", "Message us", "FrescoKart on WhatsApp", true)}
         <button class="merow" data-act="rules"><span class="hi">${icon("alert", 20)}</span><span class="stack" style="flex:1"><b class="h3">Cancelling and paying</b><span class="t13 muted">How it works, in five lines</span></span>${icon("next", 19)}</button>
         ${FK.install.possible() ? h`<button class="merow" data-act="install"><span class="hi">${icon("box", 20)}</span><span class="stack" style="flex:1"><b class="h3">Add the app to this phone</b><span class="t13 muted">Free, opens in one tap</span></span>${icon("next", 19)}</button>` : ""}
         ${row("/join/?role=shop&src=app-me", "store", "Sell on FrescoKart", "For shop owners")}
@@ -1030,7 +1030,7 @@
         <div role="radiogroup" aria-label="Pick one" style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${whys.map(function (w) { return h`<button class="tile-opt" role="radio" aria-checked="${pick.why === w}" data-why="${w}" style="justify-content:flex-start;padding:0 18px">${w}</button>`; })}</div>
         ${ask ? h`<div class="sechead" style="padding:18px 4px 10px"><h2 style="font-size:19px"><i style="font-size:18px">Which</i> item?</h2></div><div class="wrapc" style="padding:0">${lines.map(function (l) { return h`<button class="chip" aria-pressed="${!!pick.items[l]}" data-it="${l}">${l}</button>`; })}</div>` : ""}
         ${done && pick.why ? h`<div class="note a" style="margin:14px 0 0">${icon("bag", 20)}<span>Add a photo of it in the chat. It helps us settle it faster.</span></div>` : ""}
-        <a class="btn lime split" data-go href="https://wa.me/918157863503?text=${encodeURIComponent(text)}" target="_blank" rel="noopener" style="margin-top:16px;height:60px;border-radius:30px"><span>Open WhatsApp</span><span class="go">${icon("chat", 19)}</span></a>`);
+        <a class="btn lime split" data-go href="https://wa.me/919995136137?text=${encodeURIComponent(text)}" target="_blank" rel="noopener" style="margin-top:16px;height:60px;border-radius:30px"><span>Open WhatsApp</span><span class="go">${icon("chat", 19)}</span></a>`);
       var L = document.getElementById("layer");
       L.querySelectorAll("[data-why]").forEach(function (b) { b.onclick = function () { pick.why = b.dataset.why; draw(); }; });
       L.querySelectorAll("[data-it]").forEach(function (b) { b.onclick = function () { pick.items[b.dataset.it] = !pick.items[b.dataset.it]; draw(); }; });
@@ -1470,7 +1470,7 @@
         clearTimeout(pollTimer);
         if (isLost(res)) {
           mine.lost = true; FK.save("fkm-orders", S.orders);
-          FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/orders" aria-label="Back">${icon("back", 22)}</a></div><div class="zero"><img src="/img/home/bag.webp" alt=""><h2><i>This order is</i> closed</h2><p>We no longer have ${mine.ref}. If you were waiting for it, message us.</p><a class="btn dark" href="https://wa.me/918157863503?text=${encodeURIComponent("Hi FrescoKart, I need help with order " + mine.ref + ".")}" target="_blank" rel="noopener">Message FrescoKart</a></div>`);
+          FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/orders" aria-label="Back">${icon("back", 22)}</a></div><div class="zero"><img src="/img/home/bag.webp" alt=""><h2><i>This order is</i> closed</h2><p>We no longer have ${mine.ref}. If you were waiting for it, message us.</p><a class="btn dark" href="https://wa.me/919995136137?text=${encodeURIComponent("Hi FrescoKart, I need help with order " + mine.ref + ".")}" target="_blank" rel="noopener">Message FrescoKart</a></div>`);
           return;
         }
         if (!res.ok) {  // a dropped signal must not stop the updates

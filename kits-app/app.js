@@ -5,7 +5,7 @@
   "use strict";
 
   var VERSION = "1.0.0";
-  var WA = "918157863503";
+  var WA = "919995136137";
   var AREAS = ["Kakkanad", "Edappally", "Fort Kochi", "Panampilly Nagar", "MG Road", "Kacheripady", "Palarivattom", "Vyttila", "Thevara", "Marine Drive", "Tripunithura"];
   var ELSE = "Somewhere else in Kochi";
   var ETA_MIN = 45;
@@ -854,7 +854,7 @@
       (ph ? "+91 " + ph.slice(0, 5) + " " + ph.slice(5) : "So checkout is one tap next time") + '</span></span><span class="chev">' + ic("edit", 20, 2) + "</span></a>";
     function row(href, icon, t, s, ext) { return '<a class="row" href="' + href + '"' + (ext ? ' target="_blank" rel="noopener"' : "") + '><span class="tile">' + ic(icon, 20, 1.9) + '</span><span class="t"><b>' + t + "</b>" + (s ? "<span>" + s + "</span>" : "") + '</span><span class="chev">' + ic("chev", 20, 2) + "</span></a>"; }
     h += '<section class="group">' + row("#/area", "pin", "Delivery area", esc(profile.area && profile.area !== ELSE ? profile.area : "Not chosen yet")) + row("#/orders", "orders", "Your orders", orders.length ? orders.length + " on this phone" : "None yet") + row("#/kitchen", "pot", "Kitchen", "Cook along with timers") + "</section>";
-    h += '<section class="group">' + row(waLink("Hi FrescoKart! I need help."), "wa", "Help on WhatsApp", "+91 81578 63503", true) + row("/privacy.html", "shield", "Privacy notice", "", true) +
+    h += '<section class="group">' + row(waLink("Hi FrescoKart! I need help."), "wa", "Help on WhatsApp", "+91 99951 36137", true) + row("/privacy.html", "shield", "Privacy notice", "", true) +
       (canInstall() ? '<button class="row" type="button" data-act="install" style="width:100%;text-align:left"><span class="tile">' + ic("download", 20, 1.9) + '</span><span class="t"><b>Add to home screen</b><span>Opens in one tap, like an app</span></span><span class="chev">' + ic("chev", 20, 2) + "</span></button>" : "") + "</section>";
     h += '<footer class="foot"><img src="/img/symbol-colour.svg" alt="" width="30" height="29"><span class="brand">Fresco<span>Kart</span></span><p>' + (PAUSED ? "Nearby shops, coming soon." : "Fresh fish kits, live in Kochi.") + '</p><span class="mono">VERSION ' + VERSION + "</span></footer></div></div>";
     return { html: h, title: "Account" };

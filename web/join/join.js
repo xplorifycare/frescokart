@@ -355,7 +355,7 @@
       $("fb_group_t").textContent = groupLabel(b.group, "customer", area);
       $("fb_group_hint").textContent = area ? t("group_hint", { area: area }) : "";
     } else {
-      g.href = "https://wa.me/" + (b.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || "Kerala" }));
+      g.href = "https://wa.me/" + (b.support_wa || "919995136137") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || "Kerala" }));
       $("fb_group_t").textContent = t("msg_us");
       $("fb_group_hint").textContent = t("save_no");
     }
@@ -639,7 +639,7 @@
       $("group_t").textContent = groupLabel(L.group, role, area);
       $("group_hint").textContent = t("group_hint", { area: area });
     } else {
-      g.href = "https://wa.me/" + (L.support_wa || "918157863503") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || place }));
+      g.href = "https://wa.me/" + (L.support_wa || "919995136137") + "?text=" + encodeURIComponent(t("hi_msg", { area: area || place }));
       $("group_t").textContent = t("msg_us");
       $("group_hint").textContent = t("save_no");
     }

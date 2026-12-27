@@ -65,7 +65,7 @@
         <label class="field">PIN<input class="input" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="4 to 6 digits" required></label>
         <p class="err" id="lg-err" role="alert" style="margin:10px 0 0"></p>
         <button class="btn dark split" style="margin-top:12px"><span>Log in</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button>
-        <p class="hint" style="margin:14px 0 0;text-align:center">Want to ride with FrescoKart? WhatsApp +91 81578 63503.</p>
+        <p class="hint" style="margin:14px 0 0;text-align:center">Want to ride with FrescoKart? WhatsApp +91 99951 36137.</p>
       </div></form>`);
     var f = document.getElementById("lg");
     f.onsubmit = function (e) {
@@ -105,7 +105,7 @@
       <header class="mhead" style="padding:calc(16px + var(--safe-t)) 16px 18px;border-radius:0 0 34px 34px">
         <div style="display:flex;align-items:center;gap:12px"><span class="av">${(first || "R").charAt(0)}</span>
           <h1 style="flex:1;margin:0;display:flex;flex-direction:column;gap:4px"><span style="font:italic 300 15px/1 var(--body)">${hello()}</span><span style="font:800 24px/1 var(--display);letter-spacing:-.02em">${first}</span></h1>
-          <a class="icon-btn" href="${FK.tel("+918157863503")}" aria-label="Call FrescoKart" style="width:48px;height:48px;border-color:#fff">${icon("phone", 20)}</a></div>
+          <a class="icon-btn" href="${FK.tel("+919995136137")}" aria-label="Call FrescoKart" style="width:48px;height:48px;border-color:#fff">${icon("phone", 20)}</a></div>
         <button class="online${me.online ? " on" : ""}" role="switch" aria-checked="${me.online}" data-act="online">
           <span class="stack" style="gap:7px"><b>${me.online ? "You are online" : "You are offline"}</b><small>${me.online ? "New trips ring on this phone" : "Tap to start getting trips"}</small></span>
           <span class="knobs"><span>${icon("bike", 25, ' stroke-width="2"')}</span></span></button>
@@ -208,7 +208,7 @@
     var t = S.me ? S.me.today : { trips: 0, pay: 0 };
     var M = S.money, held = M ? M.cash_held : 0;
     var shown = JSON.stringify([t, M]);
-    FK.put($view, h`<div class="bar"><h1 class="lead"><i>Your</i> earnings<small>${plain(S.me ? S.me.name : "")}</small></h1><a class="icon-btn" href="${FK.tel("+918157863503")}" aria-label="Call FrescoKart">${icon("phone", 20)}</a></div>
+    FK.put($view, h`<div class="bar"><h1 class="lead"><i>Your</i> earnings<small>${plain(S.me ? S.me.name : "")}</small></h1><a class="icon-btn" href="${FK.tel("+919995136137")}" aria-label="Call FrescoKart">${icon("phone", 20)}</a></div>
       <div class="scroll under">
       <section class="tide lime" style="margin:8px 16px 0;--at:190px" aria-label="Today">${FK.swell}
         <div style="padding:16px 22px 20px">
