@@ -463,7 +463,7 @@ BODY = r"""
 <a class="skip" href="#main" id="skip">Skip to the page</a>
 <header class="top">
   <a class="brand" href="#today" aria-label="FrescoKart admin, today"><img src="/img/symbol-colour.svg" alt="" width="28" height="28"><span>Fresco<span class="k">Kart</span></span></a>
-  <div class="top-end"><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
+  <div class="top-end"><a class="live" href="/admin/leads/model" style="text-decoration:none;color:var(--green);font-weight:800">Money lab</a><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
     <button type="button" class="add" id="add_open" aria-label="Add someone"><svg class="i"><use href="#i-plus"/></svg><span>Add someone</span></button></div>
 </header>
 <nav class="tabs" id="tabs" aria-label="Pages"><i class="tab-dot" id="tab_dot"></i>
