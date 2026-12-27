@@ -3,8 +3,8 @@
    on the next open. Change VERSION to clear this app's old caches; caches of the other FrescoKart apps are left alone. */
 var BASE = "/app/";
 var PREFIX = "fk-app-";  // the earlier kit app at /app/ used fk-app-1: this clears it
-var VERSION = PREFIX + "2";
-var SHELL = [BASE, BASE + "market.js", BASE + "manifest.webmanifest", "/app/icon-192.png", "/ui/fk.css", "/ui/fk.js", "/img/symbol-white.svg"];
+var VERSION = PREFIX + "3";
+var SHELL = [BASE, BASE + "market.js", BASE + "app.css", BASE + "manifest.webmanifest", "/app/icon-192.png", "/ui/fk.css", "/ui/fk.js", "/img/symbol-colour.svg"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

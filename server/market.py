@@ -514,7 +514,7 @@ def place_order(core, d, ip, ua):
         subtotal = money(sum(g["subtotal"] for g in groups.values()))
         fee = delivery_fee_for(subtotal, len(groups))
         total = money(subtotal + fee)
-        recent = c.execute("SELECT id, code FROM m_orders WHERE phone=? AND total=? AND created_at>=? ORDER BY id DESC LIMIT 1",
+        recent = c.execute("SELECT id, code FROM m_orders WHERE phone=? AND total=? AND created_at>=? AND status NOT IN ('cancelled','delivered') ORDER BY id DESC LIMIT 1",
                            (phone, total, ago_utc(120))).fetchone()
         if recent:  # a double tap or a retry after a lost reply
             return 200, {"ok": True, "id": recent["id"], "ref": ref_of(recent["id"]), "token": order_token(core, recent["id"]),
