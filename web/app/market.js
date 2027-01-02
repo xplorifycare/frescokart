@@ -7,7 +7,7 @@
 
   var S = {
     cat: null, loadErr: false,
-    area: FK.load("fkm-area", ""),
+    area: FK.load("fkm-area", ""), pin: FK.load("fkm-pin", ""),  // the place they shop for: its name and postal PIN code
     basket: FK.load("fkm-basket", {}),         // {item_id: {q, cut}}
     profile: FK.load("fkm-profile", {}),       // {name, phone, address}
     orders: FK.load("fkm-orders", []),         // [{id, t, ref, code, at, total, shops, status, items: [{item_id, q, cut, name, img, unit}]}]
@@ -19,12 +19,16 @@
     cheap: false,                              // search results: lowest price first
     recent: FK.load("fkm-recent", []),         // the last words searched on this phone
     saved: FK.load("fkm-saved", []),           // [item_id] kept with the heart
-    places: FK.load("fkm-places", {}),         // {Home: {area, address}, Work: ..., Other: ...}
+    places: FK.load("fkm-places", {}),         // {Home: {area, pin, address}, Work: ..., Other: ...}
     asks: FK.load("fkm-asks", {}),             // {bag, call, bell, gate}: what to tell the shops and the rider
     tip: FK.load("fkm-tip", 0),                // rupees for the rider on this order
     list: FK.load("fkm-list", ""), lfix: {},   // the shopping list, and what they changed on each line
     also: ""                                   // the open tab of "Did you forget?"
   };
+  // the first pilot knew three areas by name only: what a phone saved then still works
+  var OLD = { "Edappally": "682024", "Palarivattom": "682025", "Kaloor": "682017" };
+  if (!S.pin) { S.pin = OLD[S.area] || ""; if (!S.pin) S.area = ""; }
+  function pinOf(p) { return p.pin || OLD[p.area] || ""; }
   var byId = {};
   var pollTimer = null, retryTimer = null;
   var trail = [hashOf()];  // screens visited, so Back returns to where you came from (an aisle, a shop, an item)
@@ -63,7 +67,9 @@
 
   /* ---------- data ---------- */
   function loadCatalog() {
-    return FK.api("/api/m/catalog").then(function (res) {
+    var asked = S.pin;
+    return FK.api("/api/m/catalog" + (asked ? "?pin=" + asked : "")).then(function (res) {
+      if (asked !== S.pin) return;  // they have moved to another place since: that request brings its own shops
       if (!res.ok) {  // a weak signal: say so, and keep trying quietly until the shops arrive
         S.loadErr = true;
         if (!S.cat) { clearTimeout(retryTimer); retryTimer = setTimeout(function () { loadCatalog().then(function () { if (S.cat) render(); }); }, 4000); }
@@ -73,12 +79,31 @@
       S.cat = res.data;
       byId = {};
       S.cat.shops.forEach(function (s) { s.items.forEach(function (it) { byId[it.id] = { item: it, shop: s }; }); });
-      if (!S.area || S.cat.areas.indexOf(S.area) < 0) S.area = S.cat.areas[0];
       var left = Object.keys(S.basket).filter(function (k) { return !byId[k]; });
       left.forEach(function (k) { delete S.basket[k]; });
       if (left.length) saveBasket();  // only when something went: another open tab may hold a newer basket
       var B = basketLines();
       S.wasFree = B.groups.length > 0 && B.subtotal >= B.freeOver;
+    });
+  }
+
+  /* another place has other shops: load them first, and only then move, so the screen never mixes the two */
+  function goTo(pin, name) {
+    if (pin === S.pin) { S.area = name; FK.save("fkm-area", name); keepPlace(render); return Promise.resolve(true); }
+    var was = { pin: S.pin, area: S.area }, had = Object.keys(S.basket).length;
+    S.pin = pin; S.area = name;
+    return loadCatalog().then(function () {
+      if (S.pin !== pin) return false;
+      if (S.loadErr) {
+        S.pin = was.pin; S.area = was.area; S.loadErr = false;
+        FK.toast("No internet, so your place did not change.", true); keepPlace(render);
+        return false;
+      }
+      FK.save("fkm-pin", pin); FK.save("fkm-area", name);
+      var lost = had - Object.keys(S.basket).length;
+      if (lost > 0) FK.toast(lost + (lost === 1 ? " item was" : " items were") + " from shops too far from " + name + ", so your basket changed.");
+      keepPlace(render);
+      return true;
     });
   }
 
@@ -201,7 +226,7 @@
   }
 
   /* ---------- home ---------- */
-  function placeNow() { var l = S.profile.label, p = l && S.places[l]; return p && p.area === S.area && p.address === S.profile.address ? l : ""; }
+  function placeNow() { var l = S.profile.label, p = l && S.places[l]; return p && pinOf(p) === S.pin && p.address === S.profile.address ? l : ""; }
   function hintWords() {  // what the shops have right now, a different start each day
     var seen = {}, out = [];
     everyItem(canBuy).forEach(function (x) { var w = names(x[0], x[1].kind).main.split(",")[0]; if (!seen[w]) { seen[w] = 1; out.push(w); } });
@@ -226,7 +251,7 @@
     return h`<header class="hm"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
       <div class="between"><button data-act="area" class="areab" aria-label="Deliver to ${place ? place + ", " : ""}${S.area}, change">
           <span class="ad"><img src="/img/symbol-colour.svg" alt="" width="25" height="24"></span>
-          <span class="stack"><span class="a2">Deliver to${place ? " " + place : ""}</span><span class="a1">${S.area}${icon("down", 17, ' stroke-width="2.4"')}</span></span></button>
+          <span class="stack"><span class="a2">Deliver to${place ? " " + place : ""}</span><span class="a1">${S.area || "Choose your place"}${icon("down", 17, ' stroke-width="2.4"')}</span></span></button>
         <a class="mk" href="#/me" aria-label="You: orders, saved items and addresses">${who ? h`<b>${who}</b>` : icon("user", 21)}</a></div>
       <h1 class="ttl xl"><i>Fresh from shops near you,</i>what’s cooking?</h1>
       <div class="srch ask"><button data-act="search" aria-label="Search items and shops">${icon("search", 21, ' stroke-width="2.2" style="color:var(--green)"')}<span class="hint2" aria-hidden="true">Search <b id="hw">‘${hintWords()[0] || "mathi"}’</b></span></button>
@@ -457,7 +482,7 @@
           : h`<div class="kinds">${KINDS.map(function (k) { return h`<span class="ktile kt-${k} shim" style="border-radius:28px"></span>`; })}</div>`}</div>`);
       return;
     }
-    if (!S.cat.shops.length) { prelaunch(); return; }
+    if (!S.cat.shops.length) { if (S.cat.any) nowhere(); else prelaunch(); return; }
     tabs("home");
     FK.put($view, h`<div class="scroll under haswave">${header()}${homeBody()}</div>`);
     floatBar();
@@ -525,6 +550,34 @@
     };
   }
 
+  // Some places have shops and this phone is not in one of them: ask for the place, or say we are not there yet.
+  function nowhere() {
+    if (S.orders.length) tabs("home"); else $tabs.hidden = true;
+    var ask = !S.pin;
+    FK.put($view, h`<div class="scroll pre">
+      <section class="stage"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
+        <div class="between"><span class="brand"><img src="/img/symbol-colour.svg" alt="">Fresco<span class="k" style="margin-left:-8px">Kart</span></span>
+          ${ask ? "" : h`<span class="soonp"><i class="dot live"></i>Not here yet</span>`}</div>
+        <h1 class="ttl xl">${ask ? h`<i>Your nearby shops,</i>in your phone.` : h`<i>No shops yet near</i>${S.area}.`}</h1>
+        <p>${ask ? "Fish, meat, vegetables and groceries from the shops you already trust. Tell us your place to see the ones that bring to your door."
+          : "We are adding shops area by area. Put your name down, and we message you when the first ones near you open."}</p>
+        <button class="pinform pickb" data-act="where">${icon(ask ? "search" : "pin", 22, ' stroke-width="2.2" style="flex:none;color:var(--green)"')}
+          <span>${ask ? "Place or PIN code" : h`${S.area} <small>${S.pin}</small>`}</span><b class="btn dark">${ask ? "Find shops" : "Change"}</b></button>
+        ${ask ? h`<span class="pin-h">For example Kazhakuttam, Cherthala or 691001.</span>`
+          : h`<a class="btn lime split joinb" href="/join/${S.pin}?src=app-none"><span>Tell me when shops open</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></a>`}
+        <div class="town" aria-hidden="true">
+          <svg viewBox="0 0 374 389" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-20 214L394 96M-20 344L394 214M96 -20L260 420" stroke="#fff" stroke-width="26"/>
+            <path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#0B5A36" stroke-width="13"/><path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#A8E63D" stroke-width="7"/></svg>
+          <img class="g1" src="${ART.meat}" alt=""><img class="g2" src="${ART.fish}" alt=""><img class="g3" src="${ART.veg}" alt=""><img class="g4" src="${ART.grocery}" alt="">
+          <img class="f1 nudge" src="/img/home/fly-coconut.webp" alt=""><img class="f2 nudge" src="/img/home/fly-fish.webp" alt=""><img class="f3 nudge" src="/img/home/fly-slice.webp" alt="">
+          <img class="rd" src="/img/home/rider.webp" alt=""></div>
+      </section>
+      <div class="join2"><a class="tw tn-fish" href="/join/${S.pin}?role=shop&amp;src=app-none"><b>Own a shop?</b><small>Get orders from homes near you</small><img src="${ART.fish}" alt="" loading="lazy"></a>
+        <a class="tw tr tn-grocery" href="/join/${S.pin}?role=rider&amp;src=app-none"><b>Want to ride?</b><small>Deliver in your own area</small><img src="/img/home/rider.webp" alt="" loading="lazy"></a></div>
+    </div>`);
+  }
+
   /* ---------- a shop's page ---------- */
   function shopScreen(id) {
     $tabs.hidden = true;
@@ -535,13 +588,14 @@
     FK.put($view, h`<div class="scroll under tn-${s.kind}" id="shop-scroll">
         <header class="shd"><div class="between"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a><span class="st${s.open ? "" : " off"}"><i></i>${s.open ? "Open now" : "Closed now"}</span></div>
           <h1 class="${nm.length > 22 ? "long" : ""}">${nm}</h1>
-          <p class="wh">${icon("pin", 16, ' style="flex:none;margin-top:1px;color:var(--green)"')}<span>${s.address || s.area}${s.min_order ? h`<br>Orders from ${FK.rs(s.min_order)}` : ""}</span></p>
+          <p class="wh">${icon("pin", 16, ' style="flex:none;margin-top:1px;color:var(--green)"')}<span>${s.address ? s.address + (s.address.toLowerCase().indexOf(s.area.toLowerCase()) < 0 ? ", " + s.area : "") : s.area}${s.min_order ? h`<br>Orders from ${FK.rs(s.min_order)}` : ""}</span></p>
           <img class="sa" src="${ART[s.kind]}" alt=""></header>
         ${sections.length > 1 ? h`<div class="rail jump">${sections.map(function (sec, i) { return h`<button class="chip" aria-pressed="${i === 0}" data-act="jump" data-sec="${i}">${sec}</button>`; })}</div>` : ""}
         ${s.open ? "" : h`<div class="note a" style="margin:12px 8px 0">${icon("clock", 20)}<span>This shop is closed now. You can look, and order when it opens.</span></div>`}
         ${sections.map(function (sec, i) {
           return h`<section id="sec-${i}"><div class="sechead" style="${i ? "" : "padding-top:12px"}"><h2>${sec}</h2></div><div class="pgrid">${s.items.filter(function (it) { return secOf(it) === sec; }).map(function (it) { return pcard(it, s, true); })}</div></section>`;
         })}
+        ${s.fssai ? h`<p class="t13 muted" style="margin:22px 20px 0">Food licence (FSSAI) ${s.fssai}</p>` : ""}
       </div>`);
     var sc = document.getElementById("shop-scroll"), chips = $view.querySelectorAll("[data-act=jump]");
     if (chips.length) sc.onscroll = function () {  // the chip follows the section being read
@@ -550,6 +604,15 @@
       if (end && S.jumped != null) on = S.jumped;
       chips.forEach(function (c, i) { c.setAttribute("aria-pressed", String(i === on)); });
     };
+    floatBar();
+  }
+
+  /* on a shop's page only one card changes: a big shop has hundreds, and drawing them all again is slow on an old phone */
+  function redrawItem(id) {
+    var sc = document.getElementById("shop-scroll"), at = sc && sc.querySelector('.pcard [data-act="open"][data-id="' + id + '"]'), box = document.createElement("div");
+    if (!at || !byId[id]) { keepPlace(render); return; }
+    FK.put(box, pcard(byId[id].item, byId[id].shop, true));
+    at.closest(".pcard").replaceWith(box.firstElementChild);
     floatBar();
   }
 
@@ -578,7 +641,7 @@
       layer.querySelectorAll("[data-cut]").forEach(function (b) { b.onclick = function () { pick.cut = b.dataset.cut; draw(); }; });
       layer.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { pick.q = Number(b.dataset.w); draw(); }; });
       layer.querySelector("[data-ok]").onclick = function () { var from = layer.querySelector(".sph img"); from = from && from.getBoundingClientRect();
-        setQty(id, pick.q, pick.cut); delete S.size[id]; FK.closeSheet(); keepPlace(render); FK.toast(n.main + (cur.q ? " updated" : " added")); fly(it.img, from); };
+        setQty(id, pick.q, pick.cut); delete S.size[id]; FK.closeSheet(); redrawItem(id); FK.toast(n.main + (cur.q ? " updated" : " added")); fly(it.img, from); };
     }
     draw();
   }
@@ -799,32 +862,33 @@
   function usePlace(l) {
     var p = S.places[l];
     if (!p) return;
-    if (S.cat.areas.indexOf(p.area) >= 0) { S.area = p.area; FK.save("fkm-area", S.area); }
     S.profile = Object.assign({}, S.profile, { label: l, address: p.address });
     FK.save("fkm-profile", S.profile);
+    if (pinOf(p)) goTo(pinOf(p), p.area);
   }
   function placeSheet(l) {
     var free = LABELS.filter(function (x) { return !S.places[x]; });
-    var d = { label: l || free[0] || "Other", area: l && S.places[l] ? S.places[l].area : S.area, address: l && S.places[l] ? S.places[l].address : "" };
+    var old = l && S.places[l], d = { label: l || free[0] || "Other", area: old ? old.area : S.area, pin: old ? pinOf(old) : S.pin, address: old ? old.address : "" };
     if (!l && !S.places[d.label] && S.profile.address && !placeNow()) d.address = S.profile.address;
     function draw() {
       FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>${l ? "Change this" : "Add an"}</i> address</h2>
         <div class="seg" role="radiogroup" aria-label="Name this address" style="margin-top:16px">${LABELS.map(function (x) { return h`<button role="radio" aria-checked="${d.label === x}" data-l="${x}">${icon(LICON[x], 17)}${x}</button>`; })}</div>
-        <div class="wrapc" role="radiogroup" aria-label="Area" style="padding:14px 0 0">${S.cat.areas.map(function (a) { return h`<button class="chip" role="radio" aria-checked="${d.area === a}" data-a="${a}">${a}</button>`; })}</div>
+        <button class="spot" data-where style="margin-top:14px"><span class="hi">${icon("pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${d.pin ? d.area : "Choose the place"}</b><small>${d.pin || "Name or PIN code"}</small></span><span class="t13" style="font-weight:800;color:var(--green);padding-right:8px">${d.pin ? "Change" : ""}</span></button>
         <label class="field" style="margin-top:16px">House or flat, street and a landmark<textarea class="input" id="pl-a" rows="3" maxlength="240" autocomplete="street-address" placeholder="Flat 4B, Pipeline Road, near the water tank">${d.address}</textarea></label><span class="ferr" id="pl-e" role="alert"></span>
         <button class="btn lime split" data-ok style="margin-top:16px;height:60px;border-radius:30px"><span>Save this address</span><span class="go">${icon("check", 19, ' stroke-width="2.6"')}</span></button>
         ${l ? h`<button class="link" data-del style="width:100%;justify-content:center;margin-top:6px;color:var(--red)">Remove it from this phone</button>` : ""}`);
       var L = document.getElementById("layer"), a = document.getElementById("pl-a"), keep = function () { d.address = a.value; };
       L.querySelectorAll("[data-l]").forEach(function (b) { b.onclick = function () { keep(); d.label = b.dataset.l; draw(); }; });
-      L.querySelectorAll("[data-a]").forEach(function (b) { b.onclick = function () { keep(); d.area = b.dataset.a; draw(); }; });
+      L.querySelector("[data-where]").onclick = function () { keep(); findSheet(function (pin, name) { d.pin = pin; d.area = name; draw(); }); };
       a.oninput = function () { document.getElementById("pl-e").textContent = ""; a.classList.remove("bad"); };
       L.querySelector("[data-ok]").onclick = function () {
         keep(); d.address = d.address.trim();
+        if (!d.pin) { findSheet(function (pin, name) { d.pin = pin; d.area = name; draw(); }); return; }
         if (d.address.length < 6) { document.getElementById("pl-e").textContent = "Add your house or flat number and street."; a.classList.add("bad"); shake(a); a.focus(); return; }
         if (l && l !== d.label) delete S.places[l];
-        S.places[d.label] = { area: d.area, address: d.address };
-        FK.save("fkm-places", S.places); usePlace(d.label);
-        FK.closeSheet(); keepPlace(render); FK.toast(d.label + " saved");
+        S.places[d.label] = { area: d.area, pin: d.pin, address: d.address };
+        FK.save("fkm-places", S.places); FK.closeSheet(); FK.toast(d.label + " saved");
+        usePlace(d.label);
       };
       var del = L.querySelector("[data-del]");
       if (del) del.onclick = function () { delete S.places[l]; FK.save("fkm-places", S.places); if (S.profile.label === l) S.profile.label = ""; FK.save("fkm-profile", S.profile); FK.closeSheet(); keepPlace(render); FK.toast(l + " removed"); };
@@ -885,9 +949,9 @@
     FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Clear</i> this phone?</h2><p class="sub" style="margin:10px 0 18px;font-size:14.5px">Your name, number, addresses, saved items, list, basket and order history leave this phone. ${S.orders.some(isLive) ? "You also lose the door code of the order on its way." : ""}</p>
       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn red" data-yes>Yes, clear it</button><button class="btn dark" data-close>Keep everything</button></div>`);
     document.querySelector("#layer [data-yes]").onclick = function () {
-      ["area", "basket", "profile", "orders", "recent", "saved", "places", "asks", "tip", "list"].forEach(function (k) { FK.drop("fkm-" + k); });
-      S.basket = {}; S.profile = {}; S.orders = []; S.recent = []; S.saved = []; S.places = {}; S.asks = {}; S.tip = 0; S.list = ""; S.lfix = {}; S.area = S.cat.areas[0];
-      var step = history.state && history.state.sheet, home = function () { swap("#/"); FK.toast("Cleared"); };
+      ["area", "pin", "basket", "profile", "orders", "recent", "saved", "places", "asks", "tip", "list"].forEach(function (k) { FK.drop("fkm-" + k); });
+      S.basket = {}; S.profile = {}; S.orders = []; S.recent = []; S.saved = []; S.places = {}; S.asks = {}; S.tip = 0; S.list = ""; S.lfix = {}; S.area = ""; S.pin = "";
+      var step = history.state && history.state.sheet, home = function () { swap("#/"); FK.toast("Cleared"); loadCatalog().then(render); };
       if (step) window.addEventListener("popstate", function () { setTimeout(home, 0); }, { once: true });  // the sheet's own step goes back first
       FK.closeSheet();
       if (!step) home();
@@ -1185,7 +1249,7 @@
     FK.put($view, h`<div class="bar"><a class="icon-btn" href="${/checkout/.test(backTo("")) ? "#/" : backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
       <h1><i>Your</i> basket<small>${B.count} ${B.count === 1 ? "item" : "items"} from ${B.groups.length} ${B.groups.length === 1 ? "shop" : "shops"}</small></h1></div>
       <div class="scroll" style="padding-bottom:calc(${B.count ? 130 : 30}px + var(--safe-b))">
-        <button class="toadd" data-act="area"><span class="hi">${icon(place ? LICON[place] : "pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${place ? place + ", " + S.area : "To " + S.area}</b>${place ? h`<small>${S.places[place].address}</small>` : h`<small>Tap to change the area or pick an address</small>`}</span>${icon("down", 18, ' stroke-width="2.4"')}</button>
+        <button class="toadd" data-act="area"><span class="hi">${icon(place ? LICON[place] : "pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${place ? place + ", " + S.area : "To " + (S.area || "your place")}</b>${place ? h`<small>${S.places[place].address}</small>` : h`<small>Tap to change the area or pick an address</small>`}</span>${icon("down", 18, ' stroke-width="2.4"')}</button>
         ${goneCard(B)}
         ${B.count ? route(B) : ""}
         ${B.groups.map(function (g) {
@@ -1309,7 +1373,7 @@
     err.textContent = "";
     if (basketLines().gone.length) { swap("#/basket"); FK.toast("Something just sold out. Please check your basket.", true); return; }
     if (S.profile.label) {  // the address they named is kept for next time
-      S.places[S.profile.label] = { area: S.area, address: d.address };
+      S.places[S.profile.label] = { area: S.area, pin: S.pin, address: d.address };
       FK.save("fkm-places", S.places);
     }
     var keys = Object.keys(S.basket).filter(function (k) { return byId[k]; }), tip = basketLines().tip;
@@ -1321,14 +1385,15 @@
     S.placing = true;
     var btn = $view.querySelector("[data-act=place]"), lbl = btn.querySelector(".lbl");
     btn.disabled = true; lbl.textContent = "Placing…";
-    FK.api("/api/m/orders", { body: { name: d.name, phone: digits, area: S.area, address: d.address, notes: noteText(d.notes), consent: true, pay_mode: pay, tip: tip, items: items } })
+    FK.api("/api/m/orders", { body: { name: d.name, phone: digits, area: S.area, pin: S.pin, address: d.address, notes: noteText(d.notes), consent: true, pay_mode: pay, tip: tip, items: items } })
       .then(function (res) {
         S.placing = false;
         if (!res.ok) {
           btn.disabled = false; lbl.textContent = "Place order";
           err.textContent = FK.msg(res);
           FK.toast(FK.msg(res), true);  // the line above the button can be scrolled out of sight
-          if (res.data && ["closed", "stock", "items"].indexOf(res.data.error) >= 0) loadCatalog();
+          if (res.data && ["closed", "stock", "items", "far"].indexOf(res.data.error) >= 0) loadCatalog();
+          if (res.data && res.data.error === "area") areaSheet();
           return;
         }
         var o = res.data, B = basketLines();
@@ -1516,23 +1581,72 @@
     floatBar();
   }
 
+  function moveTo(pin, name) {
+    FK.closeSheet();
+    var l = S.profile.label;  // an address saved in another place is not where this order goes
+    if (l && S.places[l] && pinOf(S.places[l]) !== pin) { S.profile.label = ""; if (S.profile.address === S.places[l].address) S.profile.address = ""; FK.save("fkm-profile", S.profile); }
+    goTo(pin, name);
+  }
+
+  /* ---------- finding a place: every post office in Kerala, by name or PIN code ---------- */
+  var PLACES = null, placesBusy = null;
+  // "Edappally" and "Edapally", "Kazhakkoottam" and "Kazhakuttam" are one place: compare how a name sounds, not its letters
+  function sound(s) {
+    return s.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/zh/g, "l").replace(/th/g, "t").replace(/dh/g, "d").replace(/oo/g, "u").replace(/ee/g, "i").replace(/ph/g, "f").replace(/w/g, "v").replace(/ck/g, "k").replace(/c(?!h)/g, "k").replace(/y/g, "i").replace(/(.)\1+/g, "$1");
+  }
+  // names people use that are not a post office's own
+  var PLACE_ALSO = { "Trivandrum": "695001", "Thiruvananthapuram": "695001", "Thampanoor": "695001", "Statue": "695001", "East Fort": "695023", "Palayam": "695034", "Kowdiar": "695003", "Vellayambalam": "695010", "Kesavadasapuram": "695004", "Ulloor": "695011", "Technopark": "695581", "Quilon": "691001", "Chinnakada": "691001", "Pallimukku": "691010", "Alleppey": "688001", "Kayamkulam": "690502", "Kochi": "682011", "Cochin": "682011", "Marine Drive": "682031", "Fort Kochi": "682001", "Kadavanthra": "682020", "Vazhakkala": "682021", "Alwaye": "683101" };
+  function loadPlaces() {
+    if (!placesBusy) placesBusy = fetch("/join/data/places.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (P) {
+      PLACES = P.places.map(function (p) { var z = P.zones[p[1]]; return { name: p[0].replace(/ SO .*$/, ""), pin: z[1], d: P.districts[p[2]][1], k: sound(p[0].replace(/ SO .*$/, "")), main: p[0] === z[0] ? 0 : 1 }; });
+      for (var n in PLACE_ALSO) { var at = PLACES.find(function (p) { return p.pin === PLACE_ALSO[n]; }); if (at) PLACES.push({ name: n, pin: at.pin, d: at.d, k: sound(n), main: 2 }); }
+    }).catch(function () { placesBusy = null; });
+    return placesBusy;
+  }
+  // where FrescoKart is opening first: these come before places of the same name elsewhere
+  function ours(p) { return /^(68[2389]|69[015]|686[67])/.test(p.pin) ? 0 : 1; }
+  function findPlaces(q) {
+    q = q.trim();
+    var num = q.replace(/\s/g, ""), k = sound(q), out;
+    if (/^\d+$/.test(num)) out = num.length < 3 ? [] : PLACES.filter(function (p) { return p.pin.indexOf(num) === 0; }).sort(function (a, b) { return a.pin < b.pin ? -1 : a.pin > b.pin ? 1 : a.main - b.main; });
+    else {
+      if (k.length < 2) return [];
+      var rank = function (p) { return p.k === k ? 0 : p.k.indexOf(k) === 0 ? 1 : 2; };
+      out = PLACES.filter(function (p) { return p.k.indexOf(k) >= 0; }).sort(function (a, b) { return rank(a) - rank(b) || ours(a) - ours(b) || a.main - b.main || a.name.length - b.name.length || (a.name < b.name ? -1 : 1); });
+    }
+    return out.slice(0, 12);
+  }
+  function findSheet(done) {
+    FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Where</i> are you?</h2>
+      <label class="pinform" style="margin-top:16px;box-shadow:0 0 0 1.5px var(--line)">${icon("search", 21, ' stroke-width="2.2" style="flex:none;color:var(--green)"')}<input id="pk" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="Place or PIN code" aria-label="Your place or PIN code"></label>
+      <div id="pk-r" class="picks" role="status"></div>`);
+    var inp = document.getElementById("pk"), box = document.getElementById("pk-r");
+    function draw() {
+      if (!document.body.contains(box)) return;
+      var q = inp.value.trim(), out = PLACES && q ? findPlaces(q) : [];
+      FK.put(box, !PLACES ? h`<p class="sub">${placesBusy ? "One moment…" : "Could not load the places. Check your internet, then type again."}</p>`
+        : !q ? h`<p class="sub">Type the name of your place, or your 6-digit PIN code.</p>`
+        : out.length ? h`${out.map(function (p) { return h`<button class="spot" data-p="${p.pin}" data-n="${p.name}"><span class="hi">${icon("pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${p.name}</b><small>${p.d}, ${p.pin}</small></span></button>`; })}`
+        : q.length < 3 ? h`<p class="sub">Keep typing…</p>` : h`<p class="sub">No place like that in Kerala. Try a bigger place near you, or your PIN code.</p>`);
+      box.querySelectorAll("[data-p]").forEach(function (b) { b.onclick = function () { done(b.dataset.p, b.dataset.n); }; });
+    }
+    inp.oninput = function () { if (!PLACES && !placesBusy) loadPlaces().then(draw); draw(); };
+    inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); var b = box.querySelector("[data-p]"); if (b) b.click(); } };
+    if (!PLACES) loadPlaces().then(draw);
+    draw();
+    inp.focus();
+  }
+
   function areaSheet() {
     if (!S.cat) return;
     var spots = LABELS.filter(function (l) { return S.places[l]; }), now = placeNow();
     FK.sheet(h`<h2 class="ttl" id="ar-l" style="font-size:26px"><i>Where should</i> we deliver?</h2>
       ${spots.length ? h`<div role="radiogroup" aria-label="Your addresses" style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${spots.map(function (l) { return h`<button class="spot" role="radio" aria-checked="${now === l}" data-spot="${l}"><span class="hi">${icon(LICON[l], 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${l}</b><small>${S.places[l].address}, ${S.places[l].area}</small></span></button>`; })}</div>` : ""}
       ${spots.length < 3 ? h`<button class="spot add2" data-new><span class="hi">${icon("plus", 19, ' stroke-width="2.4"')}</span><b>Add ${spots.length ? "another" : "your"} address</b></button>` : ""}
-      <p class="sub" style="margin:18px 0 12px">${spots.length ? "Or just pick an area. " : ""}We deliver in these areas for now.</p>
-      <div role="radiogroup" aria-labelledby="ar-l" style="display:flex;flex-direction:column;gap:8px">${S.cat.areas.map(function (a) { return h`<button class="tile-opt" role="radio" aria-checked="${a === S.area}" data-area="${a}" style="justify-content:flex-start;padding:0 18px">${icon("pin", 18)}${a}</button>`; })}</div>`);
-    document.getElementById("layer").querySelectorAll("[data-area]").forEach(function (b) {
-      b.onclick = function () {
-        keepForm(); S.area = b.dataset.area; FK.save("fkm-area", S.area);
-        var l = S.profile.label;  // an address saved in another area is not where this order goes
-        if (l && S.places[l] && S.places[l].area !== S.area) { S.profile.label = ""; if (S.profile.address === S.places[l].address) S.profile.address = ""; FK.save("fkm-profile", S.profile); }
-        FK.closeSheet(); keepPlace(render);
-      };
-    });
-    document.querySelectorAll("#layer [data-spot]").forEach(function (b) { b.onclick = function () { keepForm(); usePlace(b.dataset.spot); FK.closeSheet(); keepPlace(render); }; });
+      <p class="sub" style="margin:18px 0 10px">${S.pin ? h`Showing shops near <b>${S.area}</b>, ${S.pin}.` : "We show the shops near the place you choose."}</p>
+      <button class="spot" data-where><span class="hi">${icon("search", 19, ' stroke-width="2.4"')}</span><b>Look in another place</b></button>`);
+    document.querySelector("#layer [data-where]").onclick = function () { keepForm(); findSheet(moveTo); };
+    document.querySelectorAll("#layer [data-spot]").forEach(function (b) { b.onclick = function () { keepForm(); FK.closeSheet(); usePlace(b.dataset.spot); }; });
     var nw = document.querySelector("#layer [data-new]");
     if (nw) nw.onclick = function () { keepForm(); placeSheet(""); };
   }
@@ -1553,7 +1667,7 @@
       else {
         var im = t.closest(".pcard, .row"), from = im && im.querySelector("img:not(.sa)");
         from = from && from.getBoundingClientRect();
-        setQty(id, q || 1); delete S.size[id]; keepPlace(render); FK.toast(names(ref.item, ref.shop.kind).main + " added"); fly(ref.item.img, from);
+        setQty(id, q || 1); delete S.size[id]; redrawItem(id); FK.toast(names(ref.item, ref.shop.kind).main + " added"); fly(ref.item.img, from);
       }
     }
     else if (act === "open") { if (/^#\/search/.test(location.hash)) keepWord(); location.hash = "#/item/" + id; }
@@ -1577,8 +1691,8 @@
       if (navigator.share) navigator.share(data).catch(function () { });
       else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { FK.toast("Link copied"); }, function () { FK.toast("Could not copy the link", true); });
     }
-    else if (act === "inc") { var it = byId[id].item; if (S.basket[id].q + stepFor(it.unit) <= (it.unit === "kg" ? 10 : 20)) setQty(id, S.basket[id].q + stepFor(it.unit)); keepPlace(render); }
-    else if (act === "dec") { var it2 = byId[id].item; setQty(id, S.basket[id].q - stepFor(it2.unit)); keepPlace(render); }
+    else if (act === "inc") { var it = byId[id].item; if (S.basket[id].q + stepFor(it.unit) <= (it.unit === "kg" ? 10 : 20)) setQty(id, S.basket[id].q + stepFor(it.unit)); redrawItem(id); }
+    else if (act === "dec") { var it2 = byId[id].item; setQty(id, S.basket[id].q - stepFor(it2.unit)); redrawItem(id); }
     else if (act === "tab") { e.preventDefault(); swap(t.getAttribute("href")); }  // switching kinds is not a step to go Back through
     else if (act === "dish") {
       S.q = t.dataset.q;
@@ -1604,6 +1718,7 @@
     }
     else if (act === "reorder") reorder(id);
     else if (act === "area") areaSheet();
+    else if (act === "where") findSheet(moveTo);
     else if (act === "checkout") {
       var stop = $view.querySelector(".stop");  // a closed shop, or one below its smallest order: show why, do not just refuse
       if (stop) { stop.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); shake(stop); }

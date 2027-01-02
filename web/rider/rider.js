@@ -163,7 +163,7 @@
           return h`<section class="card" style="padding:16px" aria-label="Stop ${i + 1}, ${s.name}">
             <div class="between" style="align-items:flex-start"><span class="stack" style="gap:6px"><span class="kicker muted">STOP ${i + 1}</span><b class="ttl" style="font-size:28px">${plain(s.name)}</b><span class="sub">${s.address || s.area}</span></span>
               <span class="pill ${ready ? "l" : "a"}">${ready ? "Packed" : s.status === "new" ? "Confirming" : "Packing"}</span></div>
-            <div class="grid2" style="margin-top:14px"><a class="btn sm line" href="${FK.tel(s.phone)}" style="width:100%">${icon("phone", 18, ' style="color:var(--green)"')}Call shop</a><a class="btn sm line" href="${mapTo(plain(s.name) + ", " + (s.address || s.area))}" target="_blank" rel="noopener" style="width:100%">${icon("map", 18, ' style="color:var(--green)"')}Open map</a></div>
+            <div class="grid2" style="margin-top:14px"><a class="btn sm line" href="${FK.tel(s.phone)}" style="width:100%">${icon("phone", 18, ' style="color:var(--green)"')}Call shop</a><a class="btn sm line" href="${mapTo([plain(s.name), s.address, s.area, s.postal].filter(Boolean).join(", "))}" target="_blank" rel="noopener" style="width:100%">${icon("map", 18, ' style="color:var(--green)"')}Open map</a></div>
             <div class="card dark" style="margin:12px 0 0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 14px 18px">
               <span class="stack" style="gap:7px"><b class="h3">Pickup PIN</b><span class="t12" style="color:var(--on-dark)">Show it at<br>the counter</span></span>
               <span class="digits" aria-label="${s.pin.split("").join(" ")}">${s.pin.split("").map(function (d) { return h`<span>${d}</span>`; })}</span></div>
@@ -175,7 +175,7 @@
         <section class="card" style="padding:16px;${allPicked ? "" : "background:var(--tile);border-color:transparent"}" aria-label="Drop">
           <div style="display:flex;align-items:center;gap:12px"><span class="stack" style="flex:1;gap:6px"><span class="kicker muted">DROP</span><b class="h2">${o.name || "Customer"}</b><span class="sub">${o.address}, ${o.area}</span></span>
             <a class="add" href="${FK.tel(o.phone)}" aria-label="Call ${o.name || "the customer"}" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("phone", 20)}</a>
-            <a class="add" href="${mapTo(o.address + ", " + o.area)}" target="_blank" rel="noopener" aria-label="Map to the customer" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("map", 20)}</a></div>
+            <a class="add" href="${mapTo([o.address, o.area, o.postal].filter(Boolean).join(", "))}" target="_blank" rel="noopener" aria-label="Map to the customer" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("map", 20)}</a></div>
           ${o.notes ? h`<div class="note a" style="margin:12px 0 0">${icon("chat", 18)}<span>“${o.notes}”</span></div>` : ""}
           ${allPicked ? "" : h`<p class="hint" style="margin:10px 0 0">Pick up from every shop first.</p>`}
         </section>

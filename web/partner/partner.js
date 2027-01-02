@@ -22,7 +22,7 @@
     });
   }
   function logout(msg) {
-    S.token = ""; FK.drop("fkp-token"); S.shop = null; S.orders = []; S.items = null; S.money = null;
+    S.token = ""; FK.drop("fkp-token"); S.shop = null; S.orders = []; S.items = null; S.pq = ""; S.pmax = 0; S.money = null;
     clearTimeout(pollTimer); FK.ring(false); FK.keepAwake(false); $layer.innerHTML = "";
     render();
     if (msg) FK.toast(msg, true);
@@ -312,7 +312,27 @@
     var n = Object.keys(S.edits).length;
     FK.put($view, h`${header("Today’s", "prices", "Customers see a change as soon as you save")}<div class="scroll" style="padding-bottom:calc(${n ? 190 : 124}px + var(--safe-b))">
       <p class="sub pad" style="margin:2px 4px 0">Set prices each morning. Switch an item off when it sells out, and it disappears from the app.</p>
-      ${S.items.map(function (it) {
+      ${S.items.length > 12 ? h`<label class="pfind">${icon("search", 20, ' stroke-width="2.2"')}<input id="pq" type="search" autocomplete="off" spellcheck="false" maxlength="40" value="${S.pq || ""}" placeholder="Find among ${S.items.length} items" aria-label="Find an item"></label>` : ""}
+      <div id="pl">${priceRows()}</div>
+      <button class="btn line" data-act="add-item" style="width:calc(100% - 32px);margin:12px 16px 0;border-style:dashed;border-width:1.5px;color:var(--green)">${icon("plus", 18, ' stroke-width="2.6"')}Add an item</button>
+    </div>
+    ${n ? h`<div class="savebar"><span>${n} ${n === 1 ? "change" : "changes"} not saved</span><button class="btn lime sm" data-act="save" style="height:50px">Save${icon("check", 18, ' stroke-width="2.8"')}</button></div>` : ""}`);
+    var q = document.getElementById("pq");
+    if (q) q.oninput = function () { S.pq = q.value; S.pmax = 0; FK.put(document.getElementById("pl"), priceRows()); priceWires(); };
+    priceWires();
+  }
+  function priceWires() {
+    $view.querySelectorAll("[data-price]").forEach(function (inp) {
+      inp.onchange = function () { edit(Number(inp.dataset.price), { price: inp.value.replace(/[^\d.]/g, "") }); };
+    });
+  }
+  // A big shop has hundreds of items: draw a page of them, and let the search find the rest. Unsaved changes always show first.
+  function priceRows() {
+    var words = (S.pq || "").trim().toLowerCase().split(/\s+/).filter(Boolean), max = S.pmax || 40;
+    var hit = S.items.filter(function (it) { var t = (it.name + " " + (it.local || "") + " " + (it.section || "")).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    if (hit.length > max) hit = hit.filter(function (it) { return S.edits[it.id]; }).concat(hit.filter(function (it) { return !S.edits[it.id]; }));
+    return h`${hit.length ? "" : h`<p class="sub pad" style="margin:18px 4px">Nothing here is called “${S.pq}”. You can add it below.</p>`}
+      ${hit.slice(0, max).map(function (it) {
         var e = S.edits[it.id] || {}, price = e.price != null ? e.price : it.price, stock = e.in_stock != null ? e.in_stock : it.in_stock;
         var num = Number(price), changed = e.price != null, warn = stock && num && (num >= it.price * 1.6 || num <= it.price * 0.5);
         return h`<section class="card" style="padding:14px;${stock ? "" : "background:var(--tile);border-color:transparent"}" aria-label="${it.name}">
@@ -327,12 +347,7 @@
           ${warn ? h`<div class="note a" style="margin:10px 0 0;padding:10px 12px">${icon("alert", 16)}<span style="flex:1">${FK.rs(num)} is far from ${FK.rs(it.price)}. A typo?</span><button class="btn xs line" data-act="p-undo" data-i="${it.id}">Undo</button></div>` : ""}
         </section>`;
       })}
-      <button class="btn line" data-act="add-item" style="width:calc(100% - 32px);margin:12px 16px 0;border-style:dashed;border-width:1.5px;color:var(--green)">${icon("plus", 18, ' stroke-width="2.6"')}Add an item</button>
-    </div>
-    ${n ? h`<div class="savebar"><span>${n} ${n === 1 ? "change" : "changes"} not saved</span><button class="btn lime sm" data-act="save" style="height:50px">Save${icon("check", 18, ' stroke-width="2.8"')}</button></div>` : ""}`);
-    $view.querySelectorAll("[data-price]").forEach(function (inp) {
-      inp.onchange = function () { edit(Number(inp.dataset.price), { price: inp.value.replace(/[^\d.]/g, "") }); };
-    });
+      ${hit.length > max ? h`<button class="btn line" data-act="p-more" style="width:calc(100% - 32px);margin:12px 16px 0">Show more (${hit.length - max} left)</button>` : ""}`;
   }
   function edit(id, patch) {
     var it = S.items.filter(function (x) { return x.id === id; })[0];
@@ -662,6 +677,7 @@
     }
     else if (a === "stock") { var it = S.items.filter(function (x) { return x.id === iid; })[0], cur = S.edits[iid] && S.edits[iid].in_stock != null ? S.edits[iid].in_stock : it.in_stock; edit(iid, { in_stock: !cur }); }
     else if (a === "p-inc" || a === "p-dec") { var it2 = S.items.filter(function (x) { return x.id === iid; })[0], pr = S.edits[iid] && S.edits[iid].price != null ? Number(S.edits[iid].price) : it2.price; edit(iid, { price: String(Math.max(1, pr + (a === "p-inc" ? 10 : -10))) }); }
+    else if (a === "p-more") { S.pmax = (S.pmax || 40) + 40; keepPlace(pricesScreen); }
     else if (a === "p-undo") { var e2 = S.edits[iid]; if (e2) { delete e2.price; if (!Object.keys(e2).length) delete S.edits[iid]; } keepPlace(pricesScreen); }
     else if (a === "add-item") addItemSheet();
     else if (a === "save") {

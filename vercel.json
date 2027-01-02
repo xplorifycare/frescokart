@@ -56,6 +56,10 @@
       "destination": "/api/admin_market"
     },
     {
+      "source": "/admin/market/shop",
+      "destination": "/api/admin_market?route=shop"
+    },
+    {
       "source": "/admin/market/api",
       "destination": "/api/admin_market?route=api"
     },

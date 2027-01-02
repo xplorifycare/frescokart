@@ -57,7 +57,7 @@ Use the production address for ads and sharing. Preview deployments can sit behi
 
 `/app/` is the customer app of the shops marketplace (see "Shops marketplace" below). People install it from the browser: on Android, Chrome offers "Install app" and the app shows a one-tap card; on iPhone, Safari's Share menu has "Add to Home Screen" and the app's card shows the steps.
 
-Before any shop is added on `/admin/market`, the app's home says FrescoKart is coming soon and sends people to the waiting list, so an app installed now shows the shops by itself on the day they are added. Its orders, basket and details stay in that phone's browser; there is no login yet.
+Before any shop is added on `/admin/market`, the app's home says FrescoKart is coming soon and sends people to the waiting list, so an app installed now shows the shops by itself on the day they are added. Once there are shops, the app asks for the customer's place (a post office name or PIN code) and shows only the shops near it; where there are none yet, it offers the waiting list for that place. Its orders, basket and details stay in that phone's browser; there is no login yet.
 
 The earlier kit app (kits, fish, cook-along mode) is parked in `kits-app/`. To bring it back, move it under `web/` at its own address and set `PAUSED` to `false` in its `app.js`.
 
@@ -95,13 +95,14 @@ The marketplace, separate from the kit orders: customers order fresh food from s
 | `/app/` | Customers. Shops, search, one basket from several shops, checkout with pay-on-delivery (cash or UPI to the rider), live order with a delivery code. |
 | `/partner/` | Shop owners. Log in with the shop's mobile number and PIN. New orders ring and fill the screen; the shop picks a ready time, packs and weighs, and hands over to the rider who shows the pickup PIN. Daily prices and stock, and today's sales. |
 | `/rider/` | Riders. Log in with mobile and PIN, go online, accept an order, pick up from each shop, collect the money and finish with the customer's 4-digit code. |
-| `/admin/market` | You, with the admin password. Add shops (with starter items) and riders, give PINs, follow every order, set or change the rider, cancel. Also adds and removes demo shops for testing (only on your own computer: on Vercel the demo button is blocked unless `FK_M_DEMO=1`, because real customers would see the demo shops). |
+| `/admin/market` | You, with the admin password. Add shops and riders, each with the postal PIN code they work from, give PINs, follow every order, set or change the rider, cancel. Also adds and removes demo shops for testing (only on your own computer: on Vercel the demo button is blocked unless `FK_M_DEMO=1`, because real customers would see the demo shops). |
+| `/admin/market/shop?id=` | One shop: its details, FSSAI number, which places see it, and its price list. Paste a list from Excel or WhatsApp, open a CSV file or start from the common items, check the rows, then save. Read by `server/price_list.py`. |
 
 How an order moves: placed, then each shop accepts (or turns it down; the rest of the order carries on), packs and marks it ready, a rider claims it and picks up from every shop, and it is delivered when the rider enters the customer's code. Customers pay for what each shop actually packed, so a lighter fish costs less. Everything is rounded to whole rupees.
 
 To try it, open `/admin/market`, press **Add demo shops and rider** (PIN 1234, mobiles 90000 00001 to 90000 00004 for shops and 90000 00009 for the rider), place an order at `/app/`, then use `/partner/` and `/rider/`. Remove the demo data before real customers arrive.
 
-Limits of this pilot: no online payment yet, no maps or distance (riders get map links), riders take one order at a time, orders are checked every 8 seconds rather than pushed, and the shop's ring only plays while the app is open on screen. The fees and pay are examples; set the real ones with the settings below.
+Limits of this pilot: no online payment yet, no maps (riders get map links; distance is a straight line between the middles of two PIN code areas, from `server/kerala_geo.py`, so shops can join only in the four districts that file covers; `build_geo.py` makes it), riders take one order at a time, orders are checked every 8 seconds rather than pushed, and the shop's ring only plays while the app is open on screen. The fees and pay are examples; set the real ones with the settings below.
 
 ## Change the page
 
@@ -122,7 +123,8 @@ Edit `web/index.html`, `web/home.css` and `web/home.js` directly, then commit. E
 | `CRON_SECRET` | Optional. Vercel sends it with the daily summary call, so nobody else can trigger it. |
 | `FK_D_LIMIT_JOIN` | Waiting-list sign-ups allowed per visitor per hour. Default 12. |
 
-| `FK_M_AREAS` | Pilot delivery areas, separated by commas. Default `Edappally,Palarivattom,Kaloor`. |
+| `FK_M_RANGE_KM` | How far from a home its shops may be, in a straight line between the two PIN code areas. Default 6, which is about 8 km by road. |
+| `FK_M_RIDER_KM` | How far from a rider's place the shops of an order may be for the rider to be offered it, in a straight line. Default 8. |
 | `FK_M_DELIVERY_FEE`, `FK_M_EXTRA_SHOP_FEE`, `FK_M_FREE_OVER` | Delivery fee for one shop, extra for each more shop, and the basket value that makes delivery free. Defaults 30, 10 and 1599 (examples). |
 | `FK_M_SHOP_FEE_PCT` | FrescoKart's share of a new shop's sales. Default 10 (example; each shop can have its own on the admin page). |
 | `FK_M_FREE_DAYS` | Days a new shop pays no fee, counted from its first order. Default 30. Each shop can have its own on the admin page. |

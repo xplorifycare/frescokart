@@ -698,14 +698,14 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self, code, obj):
         self.send_bytes(code, "application/json; charset=utf-8", json.dumps(obj, ensure_ascii=False).encode("utf-8"), api=True)
 
-    def read_json(self):
+    def read_json(self, most=MAX_BODY):
         try:
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             return None, "length"
         if n <= 0:
             return None, "empty"
-        if n > MAX_BODY:
+        if n > most:
             return None, "size"
         try:
             return json.loads(self.rfile.read(n).decode("utf-8")), None
@@ -793,12 +793,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.go_start(who)
             return self.send_bytes(200, "text/html; charset=utf-8", team.dress(market.render_admin(CORE), who, "shops").encode("utf-8"),
                                    method == "HEAD", csp=ADMIN_CSP)
+        if sub == "shop" and method in ("GET", "HEAD"):  # one shop: its details and its price list
+            if not team.allowed(who, "shops"):
+                return self.go_start(who)
+            sid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+            page = market.render_shop(CORE, int(sid) if sid.isdigit() and len(sid) < 12 else 0, team.allowed(who, "shops", "edit"))
+            return self.send_bytes(200 if page else 404, "text/html; charset=utf-8", team.dress(page or market.NO_SHOP, who, "shops").encode("utf-8"),
+                                   method == "HEAD", csp=ADMIN_CSP)
         if sub == "api" and method == "POST":
             if not team.allowed(who, "shops", "edit"):
                 return self.not_allowed()
             if self.headers.get("X-FK-Admin") != "1":
                 return self.send_json(400, {"ok": False, "error": "request"})
-            data, err = self.read_json()
+            data, err = self.read_json(600 * 1024)  # room for a whole price list
             if err or not isinstance(data, dict):
                 return self.send_json(400, {"ok": False, "error": "bad_request"})
             return self.send_json(*market.admin_api(CORE, data))

@@ -415,3 +415,10 @@ textarea.input{height:auto;padding:14px 18px;line-height:1.45;resize:none}
 .wch{gap:4px}.wch button{padding:0 9px;font-size:12px}.agrid .pcard .price{flex-wrap:wrap;gap:4px 6px}.agrid .pcard .stepper.green button{width:32px}.agrid .pcard .stepper.green span{font-size:12.5px}}
 @media (max-width:350px){.wch button{padding:0 7px}.tabs .cart{width:68px}.tabs .pillnav.icons{padding:0 5px}.agrid .pcard .stepper.green button{width:28px}.shd h1{text-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* choosing a place */
+.pickb{width:100%;text-align:left}.pickb>span{flex:1;min-width:0;padding:0 8px 0 10px;font:700 17px/1.2 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickb small{font:600 14px/1 var(--body);color:var(--muted)}.pickb .btn{flex:none;padding:0 20px;display:inline-flex;align-items:center}
+.joinb{height:60px;border-radius:30px;margin-top:12px}
+.picks{display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:min(340px,42vh);max-height:46vh;overflow:auto;overscroll-behavior:contain}
+.picks .sub{margin:6px 4px}.picks .spot{flex:none}
