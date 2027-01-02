@@ -363,6 +363,8 @@
       <label class="field">Local name (helps people search)<input class="input" name="local" maxlength="60" placeholder="Netholi"></label>
       <div class="grid2" style="margin-top:14px"><label class="field">Sold by<select class="input" name="unit"><option value="kg">Per kg</option><option value="each">Each</option><option value="pack">Per pack</option><option value="bunch">Per bunch</option></select></label>
       <label class="field">Price (₹)<input class="input" name="price" inputmode="numeric" required></label></div>
+      <div class="grid2" style="margin-top:14px"><label class="field">MRP on the pack (₹)<input class="input" name="mrp" inputmode="decimal" placeholder="If it has one"></label>
+      <label class="field">Made by<input class="input" name="maker" maxlength="120" placeholder="If packed"></label></div>
       <label class="field" style="margin-top:14px">Section<input class="input" name="section" maxlength="40" placeholder="Fish"></label>
       <label class="field">Cuts, separated by commas (optional)<input class="input" name="cuts" maxlength="120" placeholder="Whole, cleaned, Curry cut"></label>
       <button class="btn dark split" style="margin-top:18px"><span>Add to my shop</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button></form>`);
@@ -370,7 +372,7 @@
     f.onsubmit = function (e) {
       e.preventDefault();
       var g = function (n) { return f.elements.namedItem(n).value.trim(); };
-      api("/api/m/shop/items", { add: { name: g("iname"), local: g("local"), unit: g("unit"), price: Number(g("price")), section: g("section"),
+      api("/api/m/shop/items", { add: { name: g("iname"), local: g("local"), unit: g("unit"), price: Number(g("price")), section: g("section"), mrp: g("mrp"), maker: g("maker"),
         cuts: g("cuts") ? g("cuts").split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [] } }).then(function (res) {
         if (!res.ok) { FK.toast(FK.msg(res), true); return; }
         FK.closeSheet(); FK.toast("Added. It shows in the app now."); S.items = null; pricesScreen();

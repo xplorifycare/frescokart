@@ -400,8 +400,14 @@ def _table(line, cells, head, kind):
         m = SIZE.search(name)
         if m and not (unit and UNIT_WORDS.get(m.group(2).lower()) == "kg" and _float(m.group(1)) == 1):
             size, name = (_float(m.group(1)), m.group(2)), name[:m.start()] + " " + name[m.end():]
-    return _row(line, kind, name, price, local=at("local"), section=at("section"), size=size, unit=unit,
-                cuts=[_tidy(c) for c in re.split(r"[/;+]|,\s", at("cuts")) if _tidy(c)])
+    row = _row(line, kind, name, price, local=at("local"), section=at("section"), size=size, unit=unit,
+               cuts=[_tidy(c) for c in re.split(r"[/;+]|,\s", at("cuts")) if _tidy(c)])
+    m = PRICE_CELL.match(at("mrp")) if head.get("mrp") != head.get("price") else None
+    if m and 1 <= _float(m.group(1)) <= 50000:
+        row["mrp"] = round(_float(m.group(1)), 2)
+        if price and price > row["mrp"]:
+            row["note"] = row["note"] or "More than the MRP"
+    return row
 
 
 def _guess(line, cells, kind):

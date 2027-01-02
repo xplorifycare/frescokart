@@ -10,6 +10,7 @@ sees only the shops within FK_M_RANGE_KM of it; a rider is offered only the orde
 
 JSON routes, all under /api/m/ (on Vercel they reach api/market.py through a rewrite):
   public  GET catalog?pin=, POST orders, GET order?id=&t=, POST order-cancel
+  account POST here, and me, me/...: the customer's login, places, orders and saved items, see customers.py
   login   POST login {role: "shop" | "rider", phone, pin}
   shop    GET shop/me, GET shop/orders, POST shop/order, POST shop/open, GET shop/items, POST shop/items, GET shop/money
   timer   GET tick  (Authorization: Bearer CRON_SECRET) sends the alerts for shops that do not answer, see unanswered()
@@ -18,6 +19,7 @@ The admin page /admin/market (same password as /admin) adds shops and riders, fi
 (/admin/market/shop?id=, read by price_list.py), can follow or cancel any order, and records the money: payouts to shops and riders, cash handed in by riders, and UPI payments seen in the bank.
 
 The fees and the rider pay below are pilot examples. Change them with the FK_M_* settings, not in the code.
+FK_M_HELP_NAME is the person who answers complaints; the customer app shows the name once it is set.
 UPI at the door needs FK_M_UPI_ID (FrescoKart's UPI ID) and, optionally, FK_M_UPI_NAME. Without an ID, customers can
 only choose cash. The QR picture needs the segno package; without it the rider sees the UPI ID and the amount.
 This module never imports server.app: app.py passes itself in as `core`, so a script run and a Vercel import
@@ -36,9 +38,10 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlencode
 
 try:
-    from . import price_list
+    from . import customers, price_list
     from .kerala_geo import POINTS
 except ImportError:
+    import customers
     import price_list
     from kerala_geo import POINTS
 
@@ -58,6 +61,9 @@ FREE_DAYS = int(_num("FK_M_FREE_DAYS", 30))        # a new shop pays no fee for 
 ANSWER_SECS = max(20, int(_num("FK_M_ANSWER_SECS", 120)))  # a shop that has not answered by then sets off a Telegram to the owner
 RIDER_TRIP_PAY = _num("FK_M_RIDER_TRIP", 40)
 RIDER_EXTRA_PICKUP = _num("FK_M_RIDER_EXTRA", 10)
+RIDER_KM_PAY = _num("FK_M_RIDER_KM_PAY", 8)        # for each km of a trip after RIDER_KM_FREE
+RIDER_KM_FREE = _num("FK_M_RIDER_KM_FREE", 8)
+ROAD = _num("FK_M_ROAD", 1.3)                      # a road is about this much longer than the straight line
 RANGE_KM = _num("FK_M_RANGE_KM", 6)                # a home sees shops up to this far in a straight line: about 8 km by road
 RIDER_KM = _num("FK_M_RIDER_KM", 8)                # a rider is offered orders from shops up to this far from their place
 KINDS = ("fish", "meat", "veg", "grocery")
@@ -74,6 +80,8 @@ UPI_ID = os.environ.get("FK_M_UPI_ID", "").strip()
 if not re.fullmatch(r"[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}", UPI_ID):
     UPI_ID = ""  # a mistyped ID must not reach a customer's payment app
 UPI_NAME = os.environ.get("FK_M_UPI_NAME", "").strip() or "FrescoKart"
+HELP_NAME = re.sub(r"\s+", " ", os.environ.get("FK_M_HELP_NAME", "")).strip()[:60]
+TIME_MIN = max(3, int(_num("FK_M_TIME_MIN", 10)))  # real deliveries near a place before the app says how long one usually takes
 
 SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS m_shops(
@@ -120,9 +128,25 @@ CREATE TABLE IF NOT EXISTS m_places(party TEXT NOT NULL, party_id INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS m_alerts(
   order_id INTEGER NOT NULL, shop_id INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, tried_at TEXT, sent_at TEXT,
   PRIMARY KEY(order_id, shop_id));
+CREATE TABLE IF NOT EXISTS m_facts(item_id INTEGER PRIMARY KEY, mrp REAL, maker TEXT);
+CREATE TABLE IF NOT EXISTS m_doors(
+  order_id INTEGER PRIMARY KEY, landmark TEXT, note TEXT, lat REAL, lng REAL, by_name TEXT, by_phone TEXT);
+CREATE TABLE IF NOT EXISTS m_customers(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, seen_at TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, name TEXT,
+  saved TEXT, stamp TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS m_codes(
+  phone TEXT PRIMARY KEY, day TEXT NOT NULL, code_hash TEXT NOT NULL, made_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+  sends INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS m_cplaces(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, label TEXT NOT NULL, area TEXT NOT NULL, pin TEXT NOT NULL,
+  address TEXT NOT NULL, landmark TEXT, who TEXT, phone TEXT, note TEXT, lat REAL, lng REAL);
+CREATE INDEX IF NOT EXISTS m_cplaces_who ON m_cplaces(customer_id);
+CREATE TABLE IF NOT EXISTS m_corders(order_id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS m_corders_who ON m_corders(customer_id);
 """
 SCHEMA_PG = SCHEMA_SQLITE.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY").replace(" REAL", " DOUBLE PRECISION")
-TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money", "m_tips", "m_terms", "m_alerts", "m_places")
+TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money", "m_tips", "m_terms", "m_alerts", "m_places", "m_facts", "m_doors",
+          "m_customers", "m_codes", "m_cplaces", "m_corders")
 
 # Starting items for a new shop, by kind. Shops change prices and add their own items in the partner app.
 # The fish carry their photo here; other items find one through photo_for() below, by name.
@@ -280,12 +304,15 @@ def postal(v):
     return v if re.fullmatch(r"6[789][0-9]{4}", v) else ""
 
 
+def gap(p, q):
+    """Kilometres in a straight line between two positions (lat, lng)."""
+    return 6371 * math.hypot(math.radians(q[1] - p[1]) * math.cos(math.radians((p[0] + q[0]) / 2)), math.radians(q[0] - p[0]))
+
+
 def km(a, b):
     """Kilometres in a straight line between two PIN areas, or None when one of them has no position."""
     p, q = POINTS.get(a), POINTS.get(b)
-    if not p or not q:
-        return None
-    return 6371 * math.hypot(math.radians(q[1] - p[1]) * math.cos(math.radians((p[0] + q[0]) / 2)), math.radians(q[0] - p[0]))
+    return gap(p, q) if p and q else None
 
 
 def near(a, b, limit):
@@ -297,6 +324,29 @@ def near(a, b, limit):
 
 def set_place(c, party, pid, pin):
     c.execute("INSERT INTO m_places(party,party_id,pin) VALUES(?,?,?) ON CONFLICT(party,party_id) DO UPDATE SET pin=excluded.pin", (party, pid, pin))
+
+
+def route_km(shops, home):
+    """About how many road kilometres a trip has: from the shop farthest from the home, each time to the nearest shop left, then to
+    the door. It takes the PIN codes, so every leg is from the middle of one PIN area to the middle of the next."""
+    left, total = [p for p in shops if p in POINTS], 0.0
+    if not left or home not in POINTS:
+        return 0.0
+    at = max(left, key=lambda p: km(p, home))
+    left.remove(at)
+    while left:
+        to = min(left, key=lambda p: km(at, p))
+        left.remove(to)
+        total, at = total + km(at, to), to
+    return (total + km(at, home)) * ROAD
+
+
+def trip_pay(shops, home):
+    """The rider's pay for collecting from these shops (their PIN codes) and delivering. A km that has started counts as a full one."""
+    if not shops:
+        return 0
+    far = math.ceil(max(0.0, route_km(shops, home) - RIDER_KM_FREE) - 1e-9)
+    return money(RIDER_TRIP_PAY + RIDER_EXTRA_PICKUP * (len(shops) - 1) + RIDER_KM_PAY * far)
 
 
 def pins_of(c, party):
@@ -354,6 +404,32 @@ def item_dict(r):
             "cuts": json.loads(r["cuts"] or "[]"), "img": r["img"] or photo_for(r["name"], r["local_name"])}
 
 
+def facts_of(c, shop_ids):
+    """{item id: what is printed on its pack}, for the items of these shops that have any."""
+    if not shop_ids:
+        return {}
+    rows = c.execute("SELECT f.* FROM m_facts f JOIN m_items i ON i.id=f.item_id WHERE i.shop_id IN (%s)" % ",".join("?" * len(shop_ids)), tuple(shop_ids)).fetchall()
+    return {r["item_id"]: dict({"mrp": money(r["mrp"])} if r["mrp"] else {}, **({"maker": r["maker"]} if r["maker"] else {})) for r in rows}
+
+
+def read_mrp(v):
+    """(the MRP or None, whether it can be used). An empty one is fine: most fresh food has none."""
+    if v in (None, ""):
+        return None, True
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None, False
+    return (money(v), True) if 1 <= v <= 50000 else (None, False)
+
+
+def set_facts(c, item_id, mrp, maker):
+    if mrp or maker:
+        c.execute("INSERT INTO m_facts(item_id,mrp,maker) VALUES(?,?,?) ON CONFLICT(item_id) DO UPDATE SET mrp=excluded.mrp, maker=excluded.maker", (item_id, mrp, maker or ""))
+    else:
+        c.execute("DELETE FROM m_facts WHERE item_id=?", (item_id,))
+
+
 def add_items(c, core, shop_id, kind):
     for i, (name, local, section, unit, price, cuts, img) in enumerate(STARTER.get(kind, [])):
         c.execute("INSERT INTO m_items(shop_id,name,local_name,section,unit,price,in_stock,cuts,img,sort,updated_at)"
@@ -362,6 +438,19 @@ def add_items(c, core, shop_id, kind):
 
 
 # ---------------------------------------------------------------- order state
+
+def shop_pins(c, ids):
+    """The PIN code of each of these shops."""
+    if not ids:
+        return []
+    rows = c.execute("SELECT s.area, p.pin FROM m_shops s LEFT JOIN m_places p ON p.party='shop' AND p.party_id=s.id WHERE s.id IN (%s)" % ",".join("?" * len(ids)), tuple(ids)).fetchall()
+    return [r["pin"] or OLD_AREAS.get(r["area"], "") for r in rows]
+
+
+def order_pin(c, o):
+    r = c.execute("SELECT pin FROM m_places WHERE party='order' AND party_id=?", (o["id"],)).fetchone()
+    return r["pin"] if r else OLD_AREAS.get(o["area"], "")
+
 
 def recompute(c, core, oid):
     """Work out the order's status and totals from its shops. Call after any shop or rider change."""
@@ -383,7 +472,7 @@ def recompute(c, core, oid):
         status = "accepted"
     goods = money(sum(s["packed_total"] if s["packed_total"] is not None else s["subtotal"] for s in live))
     fee = delivery_fee_for(money(sum(s["subtotal"] for s in live)), len(live))
-    pay = money(RIDER_TRIP_PAY + RIDER_EXTRA_PICKUP * max(0, len(live) - 1)) if live else 0
+    pay = trip_pay(shop_pins(c, [s["shop_id"] for s in live]), order_pin(c, o))
     c.execute("UPDATE m_orders SET status=?, cancel_reason=COALESCE(?, cancel_reason), subtotal=?, delivery_fee=?, total=?,"
               " rider_pay=?, updated_at=? WHERE id=?",
               (status, reason, goods, fee, money(goods + fee + tip_of(c, oid)), pay, core.now_iso(), oid))
@@ -428,11 +517,18 @@ def order_detail(c, oid, viewer):
          "rider": rider, "shops": out_shops}
     if viewer == "customer":
         d.update(code=o["code"], can_cancel=o["status"] == "placed" and not any(s["status"] != "new" for s in shops))
+    door = c.execute("SELECT * FROM m_doors WHERE order_id=?", (oid,)).fetchone()
+    if viewer == "customer" and door and door["by_phone"]:
+        d.update(to={"name": o["name"] or "", "phone": o["phone"]})  # somebody else is at the door
     if viewer in ("rider", "admin"):
-        d.update(name=o["name"] or "", phone=o["phone"], address=o["address"], notes=o["notes"] or "", rider_pay=money(o["rider_pay"] or 0),
-                 postal=o["postal"] or OLD_AREAS.get(o["area"], ""))
+        home = o["postal"] or OLD_AREAS.get(o["area"], "")
+        d.update(name=o["name"] or "", phone=o["phone"], address=o["address"], notes=o["notes"] or "", rider_pay=money(o["rider_pay"] or 0), postal=home,
+                 km=round(route_km([s["postal"] for s in out_shops if s["status"] != "rejected"], home)),
+                 landmark=door["landmark"] or "" if door else "", door_note=door["note"] or "" if door else "",
+                 spot=[door["lat"], door["lng"]] if door and door["lat"] is not None else None)
     if viewer == "admin":
-        d.update(code=o["code"], rider_id=o["rider_id"], demo=bool(o["demo"]))
+        d.update(code=o["code"], rider_id=o["rider_id"], demo=bool(o["demo"]),
+                 by={"name": door["by_name"] or "", "phone": door["by_phone"]} if door and door["by_phone"] else None)
     return d
 
 
@@ -442,8 +538,12 @@ def order_detail(c, oid, viewer):
 # a rider collects, not on the day it joined, so a shop that waits a week for its first order loses none of them. Day 1 is the day
 # of that order in India, and the fee starts at midnight after the last free day. A shop with no row in m_terms always pays its fee.
 
+def _utc(iso):
+    return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
 def _ist_date(iso):
-    return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(IST).date()
+    return _utc(iso).astimezone(IST).date()
 
 
 def terms_of(c, shop_id):
@@ -612,6 +712,24 @@ def fssai_of(s):
     return n if re.fullmatch(r"[0-9]{14}", n) else ""
 
 
+_times = {"at": 0.0, "rows": []}
+
+
+def usual_time(c, pin):
+    """How long an order usually takes from the basket to the door, only from real deliveries near this place in the last 90 days:
+    {lo, hi, n} in minutes, or None until there are TIME_MIN of them. Six of ten orders came between lo and hi."""
+    if time.time() - _times["at"] > 300:
+        rows = c.execute("SELECT o.created_at, o.delivered_at, p.pin FROM m_orders o JOIN m_places p ON p.party='order' AND p.party_id=o.id"
+                         " WHERE o.status='delivered' AND o.demo=0 AND o.delivered_at IS NOT NULL AND o.created_at>=? ORDER BY o.id DESC LIMIT 3000", (ago_utc(90 * 86400),)).fetchall()
+        _times.update(at=time.time(), rows=[(r["pin"], (_utc(r["delivered_at"]) - _utc(r["created_at"])).total_seconds() / 60) for r in rows])
+    mins = sorted(t for p, t in _times["rows"] if t > 0 and near(p, pin, RANGE_KM))
+    if len(mins) < TIME_MIN:
+        return None
+    lo, hi = mins[int(len(mins) * 0.2)], mins[min(len(mins) - 1, int(len(mins) * 0.8))]
+    lo = max(5, int(lo // 5) * 5)
+    return {"lo": lo, "hi": max(lo + 5, int(math.ceil(hi / 5)) * 5), "n": len(mins)}
+
+
 def catalog(core, pin=""):
     """The shops near one PIN code, nearest first within open and closed. Without a PIN code: no shops, only whether there are any at all."""
     pin = postal(pin)
@@ -623,23 +741,35 @@ def catalog(core, pin=""):
         shops.sort(key=lambda s: (not s["is_open"], km(at[s["id"]], pin) or 0, s["id"]))
         items = c.execute("SELECT * FROM m_items WHERE shop_id IN (%s) ORDER BY shop_id, sort, id" % ",".join("?" * len(shops)),
                           tuple(s["id"] for s in shops)).fetchall() if shops else []
+        facts = facts_of(c, [s["id"] for s in shops])
+        usual = usual_time(c, pin) if shops else None
     by_shop = {}
     for it in items:
-        by_shop.setdefault(it["shop_id"], []).append(item_dict(it))
+        by_shop.setdefault(it["shop_id"], []).append(dict(item_dict(it), **facts.get(it["id"], {})))
     # "areas" stays, empty, for a phone still running the app from before shops could be anywhere
-    return 200, {"ok": True, "areas": [], "any": bool(every), "pin": pin, "upi": bool(UPI_ID), "tips": MAX_TIP,
+    return 200, {"ok": True, "areas": [], "any": bool(every), "pin": pin, "upi": bool(UPI_ID), "tips": MAX_TIP, "login": customers.mode(core), "help": HELP_NAME, "time": usual,
                  "fees": {"delivery": DELIVERY_FEE, "extra_shop": EXTRA_SHOP_FEE, "free_over": FREE_DELIVERY_OVER},
-                 "shops": [{"id": s["id"], "name": s["name"], "kind": s["kind"], "area": s["area"], "address": s["address"] or "",
+                 "shops": [{"id": s["id"], "name": s["name"], "kind": s["kind"], "area": s["area"], "address": s["address"] or "", "pin": at[s["id"]],
                             "open": bool(s["is_open"]), "min_order": money(s["min_order"]), "demo": bool(s["demo"]), "fssai": fssai_of(s),
                             "items": by_shop.get(s["id"], [])} for s in shops]}
 
 
-def place_order(core, d, ip, ua):
+def place_order(core, d, ip, ua, me=None):
+    """me is the customer's account when they are logged in. The name and phone of the order are of the person at the door."""
     if core.clean(d.get("hp"), 20):  # honeypot: look successful, store nothing
         return 200, {"ok": True, "id": 0, "ref": ref_of(0), "token": "", "code": "0000"}
-    phone = core.norm_phone(d.get("phone"))
+    if customers.mode(core) and not me:
+        return 401, {"ok": False, "error": "login", "message": "Log in with your mobile number to place the order."}
+    phone = core.norm_phone(d.get("phone")) or (me["phone"] if me and not d.get("phone") else None)
     if not phone:
         return bad("phone", "Enter a valid 10-digit mobile number.")
+    door = d.get("door") if isinstance(d.get("door"), dict) else {}
+    lat, lng = customers.spot(door)
+    by_phone = me["phone"] if me else core.norm_phone(door.get("by_phone")) or ""  # who ordered, when somebody else receives it
+    by_name = core.clean(door.get("by_name"), 60) or (me["name"] or "" if me else "")
+    if by_phone == phone:
+        by_phone = by_name = ""
+    landmark, door_note = core.clean(door.get("landmark"), 80), core.clean(door.get("note"), 110)
     pin = postal(d.get("pin"))
     if pin not in core.demand.ZONES:
         return bad("area", "Choose your place first, so the order goes to shops near you.")
@@ -713,9 +843,13 @@ def place_order(core, d, ip, ua):
         oid = c.insert_id("INSERT INTO m_orders(created_at,updated_at,status,name,phone,area,address,notes,pay_mode,subtotal,delivery_fee,"
                           "total,rider_pay,code,ip_hash,ua,demo) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (now, now, "placed", core.clean(d.get("name"), 60), phone, area, address, core.clean(d.get("notes"), 200),
-                           pay_mode, subtotal, fee, total, money(RIDER_TRIP_PAY + RIDER_EXTRA_PICKUP * (len(groups) - 1)),
+                           pay_mode, subtotal, fee, total, trip_pay(shop_pins(c, list(groups)), pin),
                            "%04d" % (1000 + secrets.randbelow(9000)), core.ip_hash(ip), core.clean(ua, 200), demo))
         set_place(c, "order", oid, pin)
+        if landmark or door_note or by_phone or lat is not None:
+            c.execute("INSERT INTO m_doors(order_id,landmark,note,lat,lng,by_name,by_phone) VALUES(?,?,?,?,?,?,?)", (oid, landmark, door_note, lat, lng, by_name, by_phone))
+        if me:
+            c.execute("INSERT INTO m_corders(order_id,customer_id) VALUES(?,?)", (oid, me["id"]))
         if tip:
             c.execute("INSERT INTO m_tips(order_id,amount) VALUES(?,?)", (oid, tip))
         for shop_id, g in groups.items():
@@ -726,8 +860,8 @@ def place_order(core, d, ip, ua):
                           " VALUES(?,?,?,?,?,?,?,?,?,?)", (oid, shop_id, r["id"], r["name"], r["local_name"], r["unit"], qty, r["price"], cut, line))
         code = c.execute("SELECT code FROM m_orders WHERE id=?", (oid,)).fetchone()[0]
         c.commit()
-    core.notify("New shop order %s: %s, %s, %s %s. Rs %g from %s." % (ref_of(oid), core.clean(d.get("name"), 60) or "no name", phone, area, pin,
-                                                                    total, ", ".join(g["name"] for g in groups.values())))
+    # no name or number in the alert: they are on /admin/market, and go from there when the customer deletes the account
+    core.notify("New shop order %s: %s %s. Rs %g from %s." % (ref_of(oid), area, pin, total, ", ".join(g["name"] for g in groups.values())))
     return 200, {"ok": True, "id": oid, "ref": ref_of(oid), "token": order_token(core, oid), "code": code}
 
 
@@ -890,8 +1024,8 @@ def shop_items_save(core, c, shop, d):
     changes = d.get("changes") or []
     if not isinstance(changes, list) or len(changes) > 200:
         return bad("changes", "Too many changes at once.")
-    mine = {r["id"] for r in c.execute("SELECT id FROM m_items WHERE shop_id=?", (shop["id"],)).fetchall()}
-    now = core.now_iso()
+    mine = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM m_items WHERE shop_id=?", (shop["id"],)).fetchall()}
+    now, facts = core.now_iso(), facts_of(c, [shop["id"]])
     for ch in changes:
         if not isinstance(ch, dict) or ch.get("id") not in mine:
             return bad("item", "That item is not in your shop.")
@@ -902,6 +1036,9 @@ def shop_items_save(core, c, shop, d):
                 return bad("price", "Prices must be numbers.")
             if not 1 <= price <= 50000:
                 return bad("price", "Prices must be between Rs 1 and Rs 50,000.")
+            top = (facts.get(ch["id"]) or {}).get("mrp")
+            if top and price > top + 0.001:
+                return bad("price", "%s has an MRP of Rs %g. The price cannot be more than that." % (mine[ch["id"]], top))
             c.execute("UPDATE m_items SET price=?, updated_at=? WHERE id=?", (money(price), now, ch["id"]))
         if "in_stock" in ch:
             c.execute("UPDATE m_items SET in_stock=?, updated_at=? WHERE id=?", (1 if ch["in_stock"] else 0, now, ch["id"]))
@@ -915,10 +1052,14 @@ def shop_items_save(core, c, shop, d):
             price = 0
         if not name or not unit or not 1 <= price <= 50000:
             return bad("add", "Give the new item a name, a unit and a price.")
+        mrp, fine = read_mrp(new.get("mrp"))
+        if not fine or (mrp and price > mrp + 0.001):
+            return bad("mrp", "Check the MRP. The price cannot be more than the MRP on the pack.")
         cuts = [core.clean(x, 40) for x in (new.get("cuts") or []) if core.clean(x, 40)][:6] if isinstance(new.get("cuts"), list) else []
-        c.execute("INSERT INTO m_items(shop_id,name,local_name,section,unit,price,in_stock,cuts,img,sort,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        iid = c.insert_id("INSERT INTO m_items(shop_id,name,local_name,section,unit,price,in_stock,cuts,img,sort,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                   (shop["id"], name, core.clean(new.get("local"), 60), core.clean(new.get("section"), 40) or "More",
                    unit, money(price), 1, json.dumps(cuts), None, 999, now))
+        set_facts(c, iid, mrp, core.clean(new.get("maker"), 120))
     c.commit()
     return 200, {"ok": True}
 
@@ -952,7 +1093,7 @@ def rider_jobs(c, rider):
         for oid in [i for i, ok in waiting.items() if ok][:10]:
             d = order_detail(c, oid, "rider")
             live = [s for s in d["shops"] if s["status"] != "rejected"]
-            offers.append({"id": d["id"], "ref": d["ref"], "status": d["status"], "area": d["area"], "rider_pay": d["rider_pay"], "tip": d["tip"],
+            offers.append({"id": d["id"], "ref": d["ref"], "status": d["status"], "area": d["area"], "rider_pay": d["rider_pay"], "tip": d["tip"], "km": d["km"],
                            "pay_mode": d["pay_mode"], "total": d["total"],
                            "shops": [{"name": s["name"], "area": s["area"], "status": s["status"], "ready_mins": s["ready_mins"],
                                       "accepted_at": s["accepted_at"]} for s in live]})
@@ -1053,13 +1194,18 @@ def handle(h, core, method, route):
         if route == "orders":
             if not core.LIMITER.allow(("m-orders", ip), LIMIT_ORDERS, 3600):
                 return h.send_json(429, {"ok": False, "error": "rate", "message": "Too many orders from here. Please call us."})
-            return h.send_json(*place_order(core, data, ip, h.headers.get("User-Agent", "")))
+            with closing(core.db()) as c:
+                me = customers.who(core, c, h.headers.get("X-FK-Auth", "")) if customers.mode(core) else None
+            return h.send_json(*place_order(core, data, ip, h.headers.get("User-Agent", ""), me))
         if route == "order-cancel":
             return h.send_json(*customer_cancel(core, data))
         if route == "login":
             if not core.LIMITER.allow(("m-login", ip), 20, 900):
                 return h.send_json(429, {"ok": False, "error": "rate", "message": "Too many tries. Wait 15 minutes."})
             return h.send_json(*login(core, data))
+        if route == "here" or route == "me" or route.startswith("me/"):
+            with closing(core.db()) as c:
+                return h.send_json(*(customers.handle(core, c, route, method, data, h.headers.get("X-FK-Auth", ""), ip) or (404, {"ok": False, "error": "not_found"})))
         role = "shop" if route.startswith("shop/") else "rider" if route.startswith("rider/") else None
         if not role:
             return h.send_json(404, {"ok": False, "error": "not_found"})
@@ -1088,7 +1234,8 @@ def handle(h, core, method, route):
                 return h.send_json(200, {"ok": True, "open": bool(data.get("open"))})
             if route == "shop/items" and method == "GET":
                 rows = c.execute("SELECT * FROM m_items WHERE shop_id=? ORDER BY sort, id", (who["id"],)).fetchall()
-                return h.send_json(200, {"ok": True, "items": [item_dict(r) for r in rows]})
+                facts = facts_of(c, [who["id"]])
+                return h.send_json(200, {"ok": True, "items": [dict(item_dict(r), **facts.get(r["id"], {})) for r in rows]})
             if route == "shop/items":
                 return h.send_json(*shop_items_save(core, c, who, data))
             if route == "rider/me":
@@ -1168,7 +1315,7 @@ def items_save(core, c, shop, d):
     if not isinstance(rows, list) or not 1 <= len(rows) <= price_list.MAX_LINES:
         return bad("rows", "Keep at least one item, and at most %d at a time." % price_list.MAX_LINES)
     mine = {r["id"]: r for r in c.execute("SELECT * FROM m_items WHERE shop_id=?", (shop["id"],)).fetchall()}
-    now, new, changed, kept = core.now_iso(), [], 0, set()
+    now, new, changed, kept, facts = core.now_iso(), [], 0, set(), facts_of(c, [shop["id"]])
     for n, r in enumerate(rows, 1):
         r = r if isinstance(r, dict) else {}
         name = core.clean(r.get("name"), 60)
@@ -1183,19 +1330,31 @@ def items_save(core, c, shop, d):
             return bad("rows", "%s: choose kg, each, pack or bunch." % label)
         if not 1 <= price <= 50000:
             return bad("rows", "%s: the price must be from Rs 1 to Rs 50,000." % label)
+        if "mrp" not in r and "maker" not in r:  # a list that says nothing about the packs leaves them as they are
+            r = dict(facts.get(r.get("id") if type(r.get("id")) is int else 0, {}), **r)
+        mrp, fine = read_mrp(r.get("mrp"))
+        if not fine:
+            return bad("rows", "%s: check the MRP, or leave it empty." % label)
+        if mrp and price > mrp + 0.001:
+            return bad("rows", "%s: the price is more than its MRP of Rs %g. That is not allowed." % (label, mrp))
+        maker = core.clean(r.get("maker"), 120)
         cuts = [core.clean(x, 40) for x in (r.get("cuts") if isinstance(r.get("cuts"), list) else []) if core.clean(x, 40)][:6]
         row = (name, core.clean(r.get("local"), 60), core.clean(r.get("section"), 40) or price_list.section_for(name, shop["kind"]), r["unit"], money(price), json.dumps(cuts))
         iid = r.get("id") if type(r.get("id")) is int else None
         if iid is None:
-            new.append(row)
+            new.append((row, mrp, maker))
         elif iid not in mine or iid in kept:
             return bad("rows", "%s is not in this shop any more. Read the list again." % label)
         else:
             kept.add(iid)
             old = mine[iid]
-            if row != (old["name"], old["local_name"] or "", old["section"] or "", old["unit"], money(old["price"]), json.dumps(json.loads(old["cuts"] or "[]"))):
+            same, was = row == (old["name"], old["local_name"] or "", old["section"] or "", old["unit"], money(old["price"]), json.dumps(json.loads(old["cuts"] or "[]"))), facts.get(iid, {})
+            if not same:
                 c.execute("UPDATE m_items SET name=?, local_name=?, section=?, unit=?, price=?, cuts=?, updated_at=? WHERE id=?", row + (now, iid))
-                changed += 1
+            if (mrp, maker) != (was.get("mrp"), was.get("maker", "")):
+                set_facts(c, iid, mrp, maker)
+                same = False
+            changed += not same
     gone = [i for i in mine if i not in kept] if d.get("only") is True else []
     if len(mine) - len(gone) + len(new) > MAX_ITEMS:
         return bad("rows", "A shop can have at most %d items." % MAX_ITEMS)
@@ -1204,9 +1363,15 @@ def items_save(core, c, shop, d):
         part = new[at:at + 50]
         c.execute("INSERT INTO m_items(shop_id,name,local_name,section,unit,price,in_stock,cuts,img,sort,updated_at) VALUES "
                   + ",".join(["(?,?,?,?,?,?,1,?,NULL,?,?)"] * len(part)),
-                  tuple(v for i, row in enumerate(part) for v in (shop["id"],) + row + (sort + at + i, now)))
+                  tuple(v for i, (row, _, _) in enumerate(part) for v in (shop["id"],) + row + (sort + at + i, now)))
+    if any(mrp or maker for _, mrp, maker in new):
+        ids = {r["sort"]: r["id"] for r in c.execute("SELECT id, sort FROM m_items WHERE shop_id=? AND sort>=?", (shop["id"], sort)).fetchall()}  # sort is new for each of them
+        for i, (_, mrp, maker) in enumerate(new):
+            if mrp or maker:
+                set_facts(c, ids[sort + i], mrp, maker)
     for at in range(0, len(gone), 50):
         part = gone[at:at + 50]
+        c.execute("DELETE FROM m_facts WHERE item_id IN (%s)" % ",".join("?" * len(part)), tuple(part))
         c.execute("DELETE FROM m_items WHERE shop_id=? AND id IN (%s)" % ",".join("?" * len(part)), (shop["id"],) + tuple(part))
     c.commit()
     return 200, {"ok": True, "added": len(new), "changed": changed, "removed": len(gone)}
@@ -1257,6 +1422,7 @@ def admin_api(core, d):
             if action == "items_save":
                 return items_save(core, c, s, d)
             items, left, passed = c.execute("SELECT * FROM m_items WHERE shop_id=? ORDER BY sort, id", (s["id"],)).fetchall(), 0, []
+            facts = facts_of(c, [s["id"]])
             if action == "items_all":
                 rows = [dict(item_dict(i), was=money(i["price"]), note="", line="") for i in items]
             elif action == "items_common":
@@ -1267,6 +1433,9 @@ def admin_api(core, d):
                     return bad("text", "Paste or type the list first.")
                 rows, left, passed = price_list.read(text[:300000], s["kind"])
                 rows = item_match(rows, items)
+            for r in rows:  # what the shop's own item already says on its pack
+                f = facts.get(r.get("id"), {})
+                r.update(mrp=r.get("mrp") or f.get("mrp"), maker=r.get("maker") or f.get("maker", ""))
             return 200, {"ok": True, "rows": rows, "left": left, "passed": passed[:200], "total": len(items)}
         elif action == "add_rider":
             name, phone, pin = core.clean(d.get("name"), 60), core.norm_phone(d.get("phone")), d.get("pin")
@@ -1371,10 +1540,11 @@ def admin_api(core, d):
             for who, rows in (("shop", "SELECT id FROM m_shops WHERE demo=1"), ("rider", "SELECT id FROM m_riders WHERE demo=1"), ("order", "SELECT id FROM m_orders WHERE demo=1")):
                 c.execute("DELETE FROM m_places WHERE party=? AND party_id IN (%s)" % rows, (who,))
             for sid in ids:
+                c.execute("DELETE FROM m_facts WHERE item_id IN (SELECT id FROM m_items WHERE shop_id=?)", (sid,))
                 c.execute("DELETE FROM m_items WHERE shop_id=?", (sid,))
                 c.execute("DELETE FROM m_terms WHERE shop_id=?", (sid,))
             for r in c.execute("SELECT id FROM m_orders WHERE demo=1").fetchall():
-                for t in ("m_order_items", "m_order_shops", "m_tips", "m_alerts"):
+                for t in ("m_order_items", "m_order_shops", "m_tips", "m_alerts", "m_doors", "m_corders"):
                     c.execute("DELETE FROM %s WHERE order_id=?" % t, (r["id"],))
                 c.execute("DELETE FROM m_orders WHERE id=?", (r["id"],))
             c.execute("DELETE FROM m_money WHERE demo=1")

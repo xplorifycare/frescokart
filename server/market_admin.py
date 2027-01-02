@@ -122,10 +122,11 @@ def order_shops(o, late):
 
 def order_body(o, late):
     fee = "delivery %s" % inr(o["delivery_fee"]) if o["delivery_fee"] else "free delivery"
-    return ('<div class="oc"><span class="av customer">%s</span><div class="who"><b>%s</b><span>%s</span><span class="ad">%s, %s</span>%s</div>%s</div>%s'
+    return ('<div class="oc"><span class="av customer">%s</span><div class="who"><b>%s</b><span>%s</span><span class="ad">%s%s, %s</span>%s%s</div>%s</div>%s'
             '<div class="om"><b>%s</b><span>%s%s, pays by %s</span><span class="cd">Door code <b>%s</b></span></div>'
-            % (initials(o["name"]), esc(o["name"] or "No name"), esc(phone_text(o["phone"])), esc(o["address"]), esc((o["area"] + " " + o["postal"]).strip()),
-               '<span class="nt">“%s”</span>' % esc(o["notes"]) if o["notes"] else "", reach(o["phone"], o["name"] or "the customer"), order_shops(o, late),
+            % (initials(o["name"]), esc(o["name"] or "No name"), esc(phone_text(o["phone"])), esc(o["address"]), ", " + esc(o["landmark"]) if o["landmark"] else "", esc((o["area"] + " " + o["postal"]).strip()),
+               '<span class="nt">Ordered by %s, %s</span>' % (esc(o["by"]["name"] or "a customer"), esc(phone_text(o["by"]["phone"]))) if o["by"] else "",
+               "".join('<span class="nt">“%s”</span>' % esc(x) for x in (o["notes"], o["door_note"]) if x), reach(o["phone"], o["name"] or "the customer"), order_shops(o, late),
                inr(o["total"]), fee, ", tip %s" % inr(o["tip"]) if o["tip"] else "", "UPI" if o["pay_mode"] == "upi" else "cash", esc(o["code"])))
 
 
@@ -303,11 +304,13 @@ def setup_view(D, core, who, edit):
         demo = ('<div class="tile sand"><div class="th"><div><h2>Pretend shops</h2></div></div><p class="sub" style="margin-bottom:14px">Four shops and a rider marked “demo”, to try the three apps. Their mobiles are 90000 00001 to 90000 00004, and 90000 00009 for the rider; the login PIN is %s. Remove them before real customers arrive.</p><div class="acts">%s%s</div></div>'
                 % (m.DEMO_PIN, button("Add them", do="demo_add") if demo_ok else "", button("Remove them", "btn bad", do="demo_remove") if has_demo else ""))
     return ('<div class="vh"><h1><i>How it</i><b>runs now.</b></h1></div><div class="bento"><div class="tile mint w7"><div class="th"><div><h2>Prices and pay</h2><p class="sub">Examples to start with. Change them with the FK_M_ settings in Vercel.</p></div></div>%s</div>'
-            '<div class="stack w5"><div class="tile %s"><div class="th"><h2>When a shop is silent</h2></div><p>%s</p></div><div class="tile %s"><div class="th"><h2>UPI at the door</h2></div><p>%s</p></div>%s%s</div></div>'
+            '<div class="stack w5"><div class="tile %s"><div class="th"><h2>When a shop is silent</h2></div><p>%s</p></div><div class="tile %s"><div class="th"><h2>Complaints</h2></div><p>%s</p></div><div class="tile %s"><div class="th"><h2>UPI at the door</h2></div><p>%s</p></div>%s%s</div></div>'
             % (rows(("Delivery from one shop", inr(m.DELIVERY_FEE), ""), ("Each extra shop in the order", inr(m.EXTRA_SHOP_FEE), ""), ("Free delivery from", inr(m.FREE_DELIVERY_OVER), ""),
                     ("Shop fee", "%g%%" % m.SHOP_FEE_PCT, "Nothing for the first %d days" % m.FREE_DAYS), ("Rider pay for a trip", inr(m.RIDER_TRIP_PAY), "And %s for each extra pickup" % inr(m.RIDER_EXTRA_PICKUP)),
+                    ("For each km after %g" % m.RIDER_KM_FREE, inr(m.RIDER_KM_PAY), "From the farthest shop, past the others, to the door. An estimate from the PIN codes"),
                     ("A home sees shops within", "%g km" % m.RANGE_KM, "In a straight line"), ("A rider is offered orders within", "%g km" % m.RIDER_KM, "From the place they work from, in a straight line")),
                "sky" if D["alerts_on"] else "blush", "If a shop does not answer in %s, FrescoKart sends you a Telegram." % wait if D["alerts_on"] else "Telegram is not connected, so nobody is told when a shop does not answer." + setup,
+               "sky" if m.HELP_NAME else "blush", "The customer app says <b>%s</b> answers complaints." % esc(m.HELP_NAME) if m.HELP_NAME else "No name yet. Set FK_M_HELP_NAME in Vercel to the person who answers complaints, and the customer app shows it.",
                "sky" if m.UPI_ID else "blush", "Customers can pay the rider by UPI. It goes to <b>%s</b>." % esc(m.UPI_ID) if m.UPI_ID else "UPI is off, so customers can choose only cash. Set FK_M_UPI_ID in Vercel to offer it.",
                '<div class="tile"><div class="th"><h2>Open an app</h2></div><div class="acts">%s</div></div>' % "".join('<a class="btn" href="%s" target="_blank" rel="noopener">%s</a>' % (to, name) for name, to in shell.APPS), demo))
 
@@ -546,6 +549,7 @@ CSS = r"""
 .it .in{height:46px;border-radius:14px;padding:0 12px}.it select.in{padding-right:28px;background-position:right 10px center}.it .p{text-align:right;font-weight:800}
 .it .k,#save input{width:24px;height:24px;margin:0;accent-color:var(--green)}
 .it .n,.it .lo{grid-column:2/6}.it .p,.it .u{grid-column:6/8}.it .lo{grid-row:2}.it .u{grid-row:2}.it .se{grid-column:2/5}.it .cu{grid-column:5/8}.it .nt{grid-column:2/8;font-size:13px;font-weight:600;color:var(--muted)}.it .nt.r{color:var(--bad);font-weight:700}
+.it .mr{grid-column:2/5}.it .mkr{grid-column:5/8}.it:not(.pk) :is(.mr,.mkr){display:none}
 .it.off .in{opacity:.5}.it.need .p{box-shadow:inset 0 0 0 2px var(--bad);background-color:#FDF0EB}.it.h{display:none}
 #save{position:sticky;z-index:6;bottom:calc(86px + env(safe-area-inset-bottom));margin:16px -8px -8px;padding:8px 8px 8px 14px;border-radius:30px;background:rgba(255,255,255,.94);box-shadow:0 10px 34px rgba(15,35,25,.18),0 0 0 1px rgba(15,35,25,.06);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
 #save label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;font-weight:600;line-height:1.35}#save .btn-go{margin-left:auto}#save .btn-go:disabled{opacity:.45}
@@ -553,12 +557,12 @@ CSS = r"""
 .ni li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.ni li:first-child{border-top:0}.ni .who{flex:1}.ni .who b{white-space:normal}.ni .am small{font-weight:600;font-size:12.5px;color:var(--muted)}.ni .so .who,.ni .so .am{opacity:.5}
 @media (hover:hover){.rc a:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}.rc a.w:hover{background:#00593C}.mm>summary:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}.sc{transition:transform .3s var(--out)}.sc>img{transition:transform .5s var(--spring)}.sc:hover>img{transform:translateY(-4px) scale(1.05)}.dn summary:hover b{color:var(--green)}}
 .quad{display:contents}
-@media (min-width:600px){.scs{grid-template-columns:1fr 1fr}.it{grid-template-columns:30px minmax(150px,1.5fr) 100px 92px minmax(110px,1fr)}.it :is(.n,.p,.u,.lo){grid-column:auto;grid-row:auto}.it .se{grid-column:2}.it .cu{grid-column:3/6}.it .nt{grid-column:2/6}}
+@media (min-width:600px){.scs{grid-template-columns:1fr 1fr}.it{grid-template-columns:30px minmax(150px,1.5fr) 100px 92px minmax(110px,1fr)}.it :is(.n,.p,.u,.lo){grid-column:auto;grid-row:auto}.it .se{grid-column:2}.it .cu{grid-column:3/6}.it .mr{grid-column:2}.it .mkr{grid-column:3/6}.it .nt{grid-column:2/6}}
 @media (min-width:720px){.num .rs{font-size:33px;margin-top:14px}.dn summary{grid-template-columns:118px minmax(0,1fr) 92px 92px 20px;gap:14px}.dn :is(.dt,.dw,.cp,.am,.ch){grid-row:1;grid-column:auto}.dn .cp{align-self:center;justify-self:start}.sh .hero-art{width:210px;right:14px}.sh h1 i{min-height:0;padding-right:0}.sh h1{padding-right:220px}.pl2{padding:26px}}
 @media (min-width:1000px){.quad{display:grid;grid-column:span 5;grid-template-columns:1fr 1fr;gap:var(--gap)}.quad .num{grid-column:auto;min-height:0}.quad .num b{font-size:56px}.quad .num .rs,.num .rs{font-size:38px;margin-top:12px}.quad .num img{width:128px}.quad .num .a-rider{width:92px}
   .ods{grid-template-columns:1fr 1fr}.scs{grid-template-columns:repeat(3,minmax(0,1fr))}.sb2{padding-top:12px}.hero h1{max-width:8.4em}.sh h1{max-width:none}.sh .hero-art{width:250px;right:18px;top:20px}.sh h1 i{padding-right:0;min-height:0}.sh h1{padding-right:250px}.sh h1 b{font-size:48px}.sh{min-height:330px}
   #save{bottom:18px;padding-left:20px}.see{max-height:none}
-  .it{grid-template-columns:30px minmax(150px,1.5fr) 104px 96px minmax(110px,1fr) minmax(110px,1fr) minmax(130px,1.3fr) 128px;padding:8px 0}.it :is(.lo,.se,.cu,.nt){grid-column:auto}.it.h{display:grid;padding:14px 0 6px;border:0;font-size:12.5px;font-weight:700;color:var(--muted)}.it.h span{padding-left:12px}}
+  .it{grid-template-columns:30px minmax(150px,1.5fr) 104px 96px minmax(110px,1fr) minmax(110px,1fr) minmax(130px,1.3fr) 128px;padding:8px 0}.it :is(.lo,.se,.cu,.nt){grid-column:auto}.it .nt{grid-column:8;grid-row:1}.it .mr{grid-column:2;grid-row:2}.it .mkr{grid-column:3/7;grid-row:2}.it.h{display:grid;padding:14px 0 6px;border:0;font-size:12.5px;font-weight:700;color:var(--muted)}.it.h span{padding-left:12px}}
 """
 
 # What the buttons do (data-do), on both pages.
@@ -626,13 +630,14 @@ var ROWS=[],TOTAL=0;
 function call(d){d.id=ID;return api(d)}
 function say(t,bad){$("msg").textContent=t;$("msg").className="msg "+(bad?"no":"ok")}
 function price(v){v=String(v==null?"":v).replace(/[^0-9.]/g,"");return v===""?null:+v}
-function note(r){var p=price(r.price);if(r.note)return[r.note,1];if(p==null)return["No price: left out",0];if(r.id==null)return["New",0];return p!==r.was?["Was "+rs(r.was),0]:["Same price",0]}
+function packed(r){return r.unit==="pack"||r.unit==="each"}  // only these can have an MRP
+function note(r){var p=price(r.price),m=packed(r)?price(r.mrp):null;if(m!=null&&p!=null&&p>m)return["More than the MRP",1];if(r.note&&!/MRP$/.test(r.note))return[r.note,1];if(p==null)return["No price: left out",0];if(r.id==null)return["New",0];return p!==r.was?["Was "+rs(r.was),0]:["Same price",0]}
 function line(r,i){var n=note(r);
-  return'<div class="it'+(r.on?"":" off")+(r.on&&price(r.price)==null&&r.note?" need":"")+'" data-i="'+i+'"><input type="checkbox" class="k"'+(r.on?" checked":"")+' aria-label="Keep '+esc(r.name)+'">'
+  return'<div class="it'+(r.on?"":" off")+(packed(r)?" pk":"")+(r.on&&price(r.price)==null&&r.note?" need":"")+'" data-i="'+i+'"><input type="checkbox" class="k"'+(r.on?" checked":"")+' aria-label="Keep '+esc(r.name)+'">'
   +'<input class="in n" value="'+esc(r.name)+'" maxlength="60" aria-label="Name" placeholder="Name"><input class="in p" inputmode="decimal" value="'+(r.price==null?"":r.price)+'" aria-label="Price of '+esc(r.name)+'" placeholder="₹">'
   +'<select class="in u" aria-label="Sold by">'+["kg","each","pack","bunch"].map(function(u){return"<option"+(u===r.unit?" selected":"")+">"+u+"</option>"}).join("")+"</select>"
   +'<input class="in lo" value="'+esc(r.local)+'" maxlength="60" aria-label="Malayalam name" placeholder="Malayalam name"><input class="in se" value="'+esc(r.section)+'" maxlength="40" list="secs" aria-label="Section" placeholder="Section">'
-  +'<input class="in cu" value="'+esc((r.cuts||[]).join(" / "))+'" aria-label="Cuts" placeholder="Cuts, with / between"><span class="nt'+(n[1]?" r":"")+'">'+esc(n[0])+"</span></div>"}
+  +'<input class="in cu" value="'+esc((r.cuts||[]).join(" / "))+'" aria-label="Cuts" placeholder="Cuts, with / between"><input class="in mr" inputmode="decimal" value="'+(r.mrp==null?"":r.mrp)+'" aria-label="MRP of '+esc(r.name)+'" placeholder="MRP, ₹"><input class="in mkr" value="'+esc(r.maker||"")+'" maxlength="120" aria-label="Made by" placeholder="Made by, as printed on the pack"><span class="nt'+(n[1]?" r":"")+'">'+esc(n[0])+"</span></div>"}
 function draw(){$("rows").innerHTML=ROWS.length?'<div class="it h"><span></span><span>Name</span><span>Price, ₹</span><span>Sold by</span><span>Malayalam name</span><span>Section</span><span>Cuts</span><span></span></div>'+ROWS.map(line).join(""):"";$("save").hidden=!ROWS.length;count()}
 function ready(){return ROWS.filter(function(r){return r.on&&price(r.price)!=null&&r.name.trim()})}
 function count(){var n=ready().length,ids={};ready().forEach(function(r){if(r.id!=null)ids[r.id]=1});var others=TOTAL-Object.keys(ids).length;
@@ -649,9 +654,9 @@ $("file").onchange=function(){var f=this.files[0],me=this;if(!f)return;if(f.size
   var r=new FileReader();r.onload=function(){$("text").value=String(r.result).replace(/^\uFEFF/,"");me.value="";$("read").click()};r.readAsText(f)};
 $("rows").addEventListener("input",function(e){var b=e.target.closest(".it[data-i]");if(!b)return;var r=ROWS[+b.dataset.i],c=e.target.classList,v=e.target.value;
   if(c.contains("k"))r.on=e.target.checked;else if(c.contains("n"))r.name=v;else if(c.contains("p")){r.price=price(v);r.note="";r.on=true;b.querySelector(".k").checked=true}
-  else if(c.contains("u"))r.unit=v;else if(c.contains("lo"))r.local=v;else if(c.contains("se"))r.section=v;else if(c.contains("cu"))r.cuts=v.split("/").map(function(x){return x.trim()}).filter(Boolean);
+  else if(c.contains("u")){r.unit=v;b.classList.toggle("pk",packed(r))}else if(c.contains("mr"))r.mrp=price(v);else if(c.contains("mkr"))r.maker=v;else if(c.contains("lo"))r.local=v;else if(c.contains("se"))r.section=v;else if(c.contains("cu"))r.cuts=v.split("/").map(function(x){return x.trim()}).filter(Boolean);
   var n=note(r),t=b.querySelector(".nt");t.textContent=n[0];t.className="nt"+(n[1]?" r":"");b.classList.toggle("off",!r.on);if(r.price!=null)b.classList.remove("need");count()});
-function saveList(){var only=$("only").checked;$("go").disabled=true;say("Saving...");call({action:"items_save",only:only,rows:ready().map(function(r){return{id:r.id,name:r.name,local:r.local,section:r.section,unit:r.unit,price:price(r.price),cuts:r.cuts}})}).then(function(j){
+function saveList(){var only=$("only").checked;$("go").disabled=true;say("Saving...");call({action:"items_save",only:only,rows:ready().map(function(r){return{id:r.id,name:r.name,local:r.local,section:r.section,unit:r.unit,price:price(r.price),cuts:r.cuts,mrp:packed(r)?price(r.mrp):null,maker:packed(r)?r.maker||"":""}})}).then(function(j){
   if(!j.ok){$("go").disabled=false;say(j.message||"Could not save",1);return}
   ROWS=[];$("text").value="";$("only").checked=false;draw();$("all").hidden=false;say("Saved: "+j.added+" new, "+j.changed+" changed"+(j.removed?", "+j.removed+" removed":"")+".");toast("Price list saved");refresh().then(function(){$("list").scrollIntoView({block:"start"})})})}
 $("go").onclick=function(){if($("only").checked)sure("Remove the others?",$("onlyt").textContent+". This cannot be undone.","Save and remove",saveList);else saveList()};

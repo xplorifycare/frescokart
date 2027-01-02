@@ -9,7 +9,9 @@
     cat: null, loadErr: false,
     area: FK.load("fkm-area", ""), pin: FK.load("fkm-pin", ""),  // the place they shop for: its name and postal PIN code
     basket: FK.load("fkm-basket", {}),         // {item_id: {q, cut}}
-    profile: FK.load("fkm-profile", {}),       // {name, phone, address}
+    profile: FK.load("fkm-profile", {}),       // {name, phone, at, notes, consent, pay}: at is the id of the saved place orders go to
+    token: FK.load("fkm-login", ""),           // the login, once the number was checked with a code
+    skip: FK.load("fkm-skip", false),          // "Skip" on the first screen
     orders: FK.load("fkm-orders", []),         // [{id, t, ref, code, at, total, shops, status, items: [{item_id, q, cut, name, img, unit}]}]
     kind: "fish", q: "", placing: false, roadAt: null,
     aisle: { kind: "", sec: "", q: "", search: false, f: { low: false, under: false, open: false } },
@@ -19,7 +21,8 @@
     cheap: false,                              // search results: lowest price first
     recent: FK.load("fkm-recent", []),         // the last words searched on this phone
     saved: FK.load("fkm-saved", []),           // [item_id] kept with the heart
-    places: FK.load("fkm-places", {}),         // {Home: {area, pin, address}, Work: ..., Other: ...}
+    places: FK.load("fkm-places", []),         // [{id, label, area, pin, address, landmark, who, phone, note, lat, lng}]
+    near: null,                                // where this phone is, if they allow it: {lat, lng, pin, area, km: {pin: km}}
     asks: FK.load("fkm-asks", {}),             // {bag, call, bell, gate}: what to tell the shops and the rider
     tip: FK.load("fkm-tip", 0),                // rupees for the rider on this order
     list: FK.load("fkm-list", ""), lfix: {},   // the shopping list, and what they changed on each line
@@ -28,7 +31,16 @@
   // the first pilot knew three areas by name only: what a phone saved then still works
   var OLD = { "Edappally": "682024", "Palarivattom": "682025", "Kaloor": "682017" };
   if (!S.pin) { S.pin = OLD[S.area] || ""; if (!S.pin) S.area = ""; }
-  function pinOf(p) { return p.pin || OLD[p.area] || ""; }
+  // the app used to keep three places by name (Home, Work, Other) and the address as it was typed: bring them along once
+  if (!Array.isArray(S.places)) {
+    var had = S.places || {}, typed = (S.profile.address || "").trim();
+    S.places = Object.keys(had).map(function (l) { return { id: "p-" + l, label: l, area: had[l].area, pin: had[l].pin || OLD[had[l].area] || "", address: had[l].address }; }).filter(function (p) { return p.pin && p.address; });
+    if (typed.length > 5 && S.pin && !S.places.some(function (p) { return p.pin === S.pin && p.address === typed; }))
+      S.places.push({ id: "p-typed", label: had.Home ? "My place" : "Home", area: S.area, pin: S.pin, address: typed });
+    S.profile.at = (S.places.filter(function (p) { return p.pin === S.pin && p.address === typed; })[0] || {}).id || "";
+    delete S.profile.address; delete S.profile.label;
+    FK.save("fkm-places", S.places); FK.save("fkm-profile", S.profile);
+  }
   var byId = {};
   var pollTimer = null, retryTimer = null;
   var trail = [hashOf()];  // screens visited, so Back returns to where you came from (an aisle, a shop, an item)
@@ -226,7 +238,7 @@
   }
 
   /* ---------- home ---------- */
-  function placeNow() { var l = S.profile.label, p = l && S.places[l]; return p && pinOf(p) === S.pin && p.address === S.profile.address ? l : ""; }
+  function usually() { var t = S.cat && S.cat.time; return t ? t.lo + " to " + t.hi + " min" : ""; }  // from real deliveries near this place; empty until there are enough
   function hintWords() {  // what the shops have right now, a different start each day
     var seen = {}, out = [];
     everyItem(canBuy).forEach(function (x) { var w = names(x[0], x[1].kind).main.split(",")[0]; if (!seen[w]) { seen[w] = 1; out.push(w); } });
@@ -247,13 +259,13 @@
     }, 2600);
   }
   function header() {
-    var place = placeNow(), who = (S.profile.name || "").trim().charAt(0).toUpperCase();
+    var place = (chosen() || {}).label, who = (S.profile.name || "").trim().charAt(0).toUpperCase();
     return h`<header class="hm"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
       <div class="between"><button data-act="area" class="areab" aria-label="Deliver to ${place ? place + ", " : ""}${S.area}, change">
           <span class="ad"><img src="/img/symbol-colour.svg" alt="" width="25" height="24"></span>
           <span class="stack"><span class="a2">Deliver to${place ? " " + place : ""}</span><span class="a1">${S.area || "Choose your place"}${icon("down", 17, ' stroke-width="2.4"')}</span></span></button>
         <a class="mk" href="#/me" aria-label="You: orders, saved items and addresses">${who ? h`<b>${who}</b>` : icon("user", 21)}</a></div>
-      <h1 class="ttl xl"><i>Fresh from shops near you,</i>what’s cooking?</h1>
+      <h1 class="ttl xl"><i>${usually() ? "Usually here in " + usually() + "," : "Fresh from shops near you,"}</i>what’s cooking?</h1>
       <div class="srch ask"><button data-act="search" aria-label="Search items and shops">${icon("search", 21, ' stroke-width="2.2" style="color:var(--green)"')}<span class="hint2" aria-hidden="true">Search <b id="hw">‘${hintWords()[0] || "mathi"}’</b></span></button>
         <a class="sx" href="#/list" aria-label="Order from a shopping list">${icon("note", 20)}</a></div>
     </header>`;
@@ -475,6 +487,11 @@
   }
 
   function home() {
+    if (!S.cat && !S.pin && !S.loadErr && !S.orders.length) {  // the very first opening: the name, not an empty shop page
+      $tabs.hidden = true;
+      FK.put($view, h`<div class="wel first"><span class="brand"><img src="/img/symbol-colour.svg" alt="">Fresco<span class="k" style="margin-left:-8px">Kart</span></span></div>`);
+      return;
+    }
     if (!S.cat) {
       tabs("home");
       FK.put($view, h`<div class="scroll under"><header class="hm" style="height:262px"><span class="shim" style="display:block;width:150px;height:44px;border-radius:22px;background-color:#fff"></span><span class="shim" style="display:block;height:74px;width:82%;margin:26px 8px 0"></span></header>
@@ -482,7 +499,7 @@
           : h`<div class="kinds">${KINDS.map(function (k) { return h`<span class="ktile kt-${k} shim" style="border-radius:28px"></span>`; })}</div>`}</div>`);
       return;
     }
-    if (!S.cat.shops.length) { if (S.cat.any) nowhere(); else prelaunch(); return; }
+    if (!S.cat.shops.length) { if (S.cat.any) { if (loginOn() && !S.token && !S.skip && !S.pin) welcome(); else nowhere(); } else prelaunch(); return; }
     tabs("home");
     FK.put($view, h`<div class="scroll under haswave">${header()}${homeBody()}</div>`);
     floatBar();
@@ -511,6 +528,16 @@
     floatBar();
   }
 
+  function townArt() {
+    return h`<div class="town" aria-hidden="true">
+          <svg viewBox="0 0 374 389" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-20 214L394 96M-20 344L394 214M96 -20L260 420" stroke="#fff" stroke-width="26"/>
+            <path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#0B5A36" stroke-width="13"/><path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#A8E63D" stroke-width="7"/></svg>
+          <img class="g1" src="${ART.meat}" alt=""><img class="g2" src="${ART.fish}" alt=""><img class="g3" src="${ART.veg}" alt=""><img class="g4" src="${ART.grocery}" alt="">
+          <img class="f1 nudge" src="/img/home/fly-coconut.webp" alt=""><img class="f2 nudge" src="/img/home/fly-fish.webp" alt=""><img class="f3 nudge" src="/img/home/fly-slice.webp" alt="">
+          <img class="rd" src="/img/home/rider.webp" alt=""></div>`;
+  }
+
   // Before launch the live site has no shops yet. The app says so and sends people to the waiting list; once shops
   // are added on /admin/market the normal home appears by itself, in the app people have already installed.
   function prelaunch() {
@@ -527,13 +554,7 @@
           <input name="pin" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="PIN code" aria-label="Your PIN code" aria-describedby="pin-h">
           <button class="btn dark">Join the list<span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button></form>
         <span class="pin-h" id="pin-h" role="status">Not sure of your PIN? Just tap Join.</span>
-        <div class="town" aria-hidden="true">
-          <svg viewBox="0 0 374 389" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M-20 214L394 96M-20 344L394 214M96 -20L260 420" stroke="#fff" stroke-width="26"/>
-            <path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#0B5A36" stroke-width="13"/><path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#A8E63D" stroke-width="7"/></svg>
-          <img class="g1" src="${ART.meat}" alt=""><img class="g2" src="${ART.fish}" alt=""><img class="g3" src="${ART.veg}" alt=""><img class="g4" src="${ART.grocery}" alt="">
-          <img class="f1 nudge" src="/img/home/fly-coconut.webp" alt=""><img class="f2 nudge" src="/img/home/fly-fish.webp" alt=""><img class="f3 nudge" src="/img/home/fly-slice.webp" alt="">
-          <img class="rd" src="/img/home/rider.webp" alt=""></div>
+        ${townArt()}
       </section>
       <div class="join2"><a class="tw tn-fish" href="/join/?role=shop&amp;src=app-prelaunch"><b>Own a shop?</b><small>Get orders from homes near you</small><img src="${ART.fish}" alt="" loading="lazy"></a>
         <a class="tw tr tn-grocery" href="/join/?role=rider&amp;src=app-prelaunch"><b>Want to ride?</b><small>Deliver in your own area</small><img src="/img/home/rider.webp" alt="" loading="lazy"></a></div>
@@ -557,21 +578,16 @@
     FK.put($view, h`<div class="scroll pre">
       <section class="stage"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
         <div class="between"><span class="brand"><img src="/img/symbol-colour.svg" alt="">Fresco<span class="k" style="margin-left:-8px">Kart</span></span>
-          ${ask ? "" : h`<span class="soonp"><i class="dot live"></i>Not here yet</span>`}</div>
+          ${inside() || S.places.length || S.orders.length ? h`<a class="icon-btn" href="#/me" aria-label="You: orders and places">${icon("user", 21)}</a>` : ask ? "" : h`<span class="soonp"><i class="dot live"></i>Not here yet</span>`}</div>
         <h1 class="ttl xl">${ask ? h`<i>Your nearby shops,</i>in your phone.` : h`<i>No shops yet near</i>${S.area}.`}</h1>
         <p>${ask ? "Fish, meat, vegetables and groceries from the shops you already trust. Tell us your place to see the ones that bring to your door."
           : "We are adding shops area by area. Put your name down, and we message you when the first ones near you open."}</p>
         <button class="pinform pickb" data-act="where">${icon(ask ? "search" : "pin", 22, ' stroke-width="2.2" style="flex:none;color:var(--green)"')}
-          <span>${ask ? "Place or PIN code" : h`${S.area} <small>${S.pin}</small>`}</span><b class="btn dark">${ask ? "Find shops" : "Change"}</b></button>
-        ${ask ? h`<span class="pin-h">For example Kazhakuttam, Cherthala or 691001.</span>`
+          <span>${ask ? "Place or PIN" : h`${S.area} <small>${S.pin}</small>`}</span><b class="btn dark">${ask ? "Find shops" : "Change"}</b></button>
+        ${ask ? h`<button class="btn line split hereb" data-act="here"><span>Use my location</span><span class="go">${icon("pin", 19, ' stroke-width="2.2"')}</span></button>
+          <span class="pin-h" id="here-h" role="status">Or type it: Kazhakuttam, Cherthala, 691001.</span>`
           : h`<a class="btn lime split joinb" href="/join/${S.pin}?src=app-none"><span>Tell me when shops open</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></a>`}
-        <div class="town" aria-hidden="true">
-          <svg viewBox="0 0 374 389" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M-20 214L394 96M-20 344L394 214M96 -20L260 420" stroke="#fff" stroke-width="26"/>
-            <path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#0B5A36" stroke-width="13"/><path d="M56 336C120 330 128 250 178 214S292 186 300 150 220 92 196 88" stroke="#A8E63D" stroke-width="7"/></svg>
-          <img class="g1" src="${ART.meat}" alt=""><img class="g2" src="${ART.fish}" alt=""><img class="g3" src="${ART.veg}" alt=""><img class="g4" src="${ART.grocery}" alt="">
-          <img class="f1 nudge" src="/img/home/fly-coconut.webp" alt=""><img class="f2 nudge" src="/img/home/fly-fish.webp" alt=""><img class="f3 nudge" src="/img/home/fly-slice.webp" alt="">
-          <img class="rd" src="/img/home/rider.webp" alt=""></div>
+        ${townArt()}
       </section>
       <div class="join2"><a class="tw tn-fish" href="/join/${S.pin}?role=shop&amp;src=app-none"><b>Own a shop?</b><small>Get orders from homes near you</small><img src="${ART.fish}" alt="" loading="lazy"></a>
         <a class="tw tr tn-grocery" href="/join/${S.pin}?role=rider&amp;src=app-none"><b>Want to ride?</b><small>Deliver in your own area</small><img src="/img/home/rider.webp" alt="" loading="lazy"></a></div>
@@ -588,7 +604,7 @@
     FK.put($view, h`<div class="scroll under tn-${s.kind}" id="shop-scroll">
         <header class="shd"><div class="between"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a><span class="st${s.open ? "" : " off"}"><i></i>${s.open ? "Open now" : "Closed now"}</span></div>
           <h1 class="${nm.length > 22 ? "long" : ""}">${nm}</h1>
-          <p class="wh">${icon("pin", 16, ' style="flex:none;margin-top:1px;color:var(--green)"')}<span>${s.address ? s.address + (s.address.toLowerCase().indexOf(s.area.toLowerCase()) < 0 ? ", " + s.area : "") : s.area}${s.min_order ? h`<br>Orders from ${FK.rs(s.min_order)}` : ""}</span></p>
+          <p class="wh">${icon("pin", 16, ' style="flex:none;margin-top:1px;color:var(--green)"')}<span>${whereIs(s)}${s.min_order ? h`<br>Orders from ${FK.rs(s.min_order)}` : ""}</span></p>
           <img class="sa" src="${ART[s.kind]}" alt=""></header>
         ${sections.length > 1 ? h`<div class="rail jump">${sections.map(function (sec, i) { return h`<button class="chip" aria-pressed="${i === 0}" data-act="jump" data-sec="${i}">${sec}</button>`; })}</div>` : ""}
         ${s.open ? "" : h`<div class="note a" style="margin:12px 8px 0">${icon("clock", 20)}<span>This shop is closed now. You can look, and order when it opens.</span></div>`}
@@ -754,7 +770,7 @@
         </div>
         <div class="ititle"><span class="stack" style="gap:0"><h1 class="${n.main.length > 10 ? "long" : ""}">${n.main}</h1>
             <span class="en">${seaOrMeat(shop.kind) ? FK.nonveg() : ""}${n.sub || FK.kindName[shop.kind]}</span></span>
-          <span class="ip"><b>${FK.rs(it.price)}</b><small>${FK.per(it.unit).replace("/", "per ")}</small></span></div>
+          <span class="ip"><b>${FK.rs(it.price)}</b><small>${it.mrp > it.price ? h`MRP <s>${FK.rs(it.mrp)}</s>, ` : ""}${FK.per(it.unit).replace("/", "per ")}</small></span></div>
         <a class="ishop" href="#/shop/${shop.id}"><img src="${ART[shop.kind]}" alt="">
           <span class="stack" style="flex:1;gap:6px"><b>${bare(shop.name)}</b><small>${shop.open ? "Open now" : "Closed now"}, ${shop.address || shop.area}</small></span>${icon("next", 20)}</a>
         ${off ? h`<div class="note a">${icon("clock", 20)}<span>${!it.in_stock ? "Sold out at this shop today." : "This shop is closed now. Order when it opens."}</span></div>` : ""}
@@ -769,6 +785,7 @@
         ${kg ? h`<div class="note a">${icon("scale", 20)}<span>${shop.kind === "fish" ? h`<b>Weighed before cleaning.</b> The cleaned fish weighs less. ` : ""}You pay for the weight on the shop’s scale. If they pack a little less, you pay less.</span></div>` : ""}
         ${twinRows(it, shop)}
         ${pairRail("Goes well", "with it", goesWith([shop.kind], [id]))}
+        ${aboutItem(it, shop)}
         ${cur.q ? h`<button class="link" data-rm style="width:100%;justify-content:center;margin-top:8px;color:var(--red)">${icon("close", 16)}Remove from basket</button>` : ""}
       </div>
       <div class="dock idock">
@@ -792,6 +809,33 @@
       flyNext = im ? [im.getAttribute("src"), from] : null;
       goBack(back);
     };
+  }
+
+  /* what is in the pack and who sells it */
+  var PACK = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|g|gm|litre|l|ml)\b/gi;
+  function packOf(it) {  // {size: "250 g", each: "₹22 per 100 g"}, read from the item's name; nothing when the name is not clear
+    if (it.unit !== "pack" && it.unit !== "each") return {};
+    var all = [], m, n = /,\s*(\d+)$/.exec(it.name);
+    PACK.lastIndex = 0;
+    while ((m = PACK.exec(it.name))) all.push(m);
+    if (all.length > 1) return {};
+    if (!all.length) return n && Number(n[1]) > 1 ? { size: n[1] + " pieces", each: money2(it.price / Number(n[1])) + " a piece" } : {};
+    m = all[0];
+    var u = m[3].toLowerCase(), wet = u === "l" || u === "ml" || u === "litre", big = u === "kg" || u === "l" || u === "litre", one = Number(m[2]), base = (Number(m[1]) || 1) * one * (big ? 1000 : 1);
+    if (!(base > 0)) return {};
+    return { size: (m[1] ? m[1] + " × " : "") + one + (big ? (wet ? (one === 1 ? " litre" : " litres") : " kg") : wet ? " ml" : " g"),
+      each: base >= 1000 ? money2(it.price / base * 1000) + (wet ? " a litre" : " a kilo") : money2(it.price / base * 100) + (wet ? " per 100 ml" : " per 100 g") };
+  }
+  function money2(v) { return "₹" + (Math.round(v * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: v % 1 > 0.004 && v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 }); }
+  function whereIs(s) { return s.address ? s.address + (s.address.toLowerCase().indexOf(s.area.toLowerCase()) < 0 ? ", " + s.area : "") : s.area; }
+  function aboutItem(it, shop) {
+    var k = packOf(it), rows = [["Sold by", h`<b>${bare(shop.name)}</b><br>${whereIs(shop)}`]];
+    if (shop.fssai) rows.push(["Food licence", "FSSAI " + shop.fssai]);
+    if (k.size) rows.push(["In the pack", k.size]);
+    if (k.each) rows.push(["Price", k.each]);
+    if (it.mrp) rows.push(["MRP", h`${FK.rs(it.mrp)}${it.mrp - it.price >= 1 ? h` <em>You save ${FK.rs(it.mrp - it.price)}</em>` : ""}`]);
+    if (it.maker) rows.push(["Made by", it.maker]);
+    return h`<div class="sechead"><h2><i>About</i> this item</h2></div><dl class="facts">${rows.map(function (r) { return h`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`; })}</dl>`;
   }
 
   /* ---------- the same thing at other shops, and what goes with it ---------- */
@@ -844,7 +888,9 @@
     if (on) S.saved.unshift(id);
     S.saved = S.saved.slice(0, 60);
     FK.save("fkm-saved", S.saved);
+    if (inside()) { clearTimeout(savedTimer); savedTimer = setTimeout(function () { FK.api("/api/m/me/save", { auth: S.token, body: { saved: S.saved } }); }, 700); }
   }
+  var savedTimer = null;
   function subBar(a, b, small, back) {
     return h`<div class="bar"><a class="icon-btn" href="${back}" aria-label="Back">${icon("back", 22)}</a><h1><i>${a}</i> ${b}${small ? h`<small>${small}</small>` : ""}</h1></div>`;
   }
@@ -857,90 +903,379 @@
     floatBar();
   }
 
-  /* ---------- addresses: Home, Work and one more, kept on this phone ---------- */
-  var LABELS = ["Home", "Work", "Other"], LICON = { Home: "home", Work: "work", Other: "pin" };
-  function usePlace(l) {
-    var p = S.places[l];
-    if (!p) return;
-    S.profile = Object.assign({}, S.profile, { label: l, address: p.address });
-    FK.save("fkm-profile", S.profile);
-    if (pinOf(p)) goTo(pinOf(p), p.area);
+  /* ---------- places: as many as they like, each with its own name; on this phone, and in the account after a login ---------- */
+  function placeIcon(l) { return /home|house|flat|veed|vidu|villa/i.test(l) ? "home" : /work|office|shop|college|hospital/i.test(l) ? "work" : "pin"; }
+  function placeBy(id) { return S.places.filter(function (p) { return p.id === id; })[0]; }
+  function chosen() { var p = placeBy(S.profile.at); return p && p.pin === S.pin ? p : null; }  // the saved place this order goes to
+  function setProfile(d) { S.profile = Object.assign({}, S.profile, d); FK.save("fkm-profile", S.profile); }
+  function keepPlaces(list) { S.places = list; FK.save("fkm-places", list); }
+  function phoneText(v) { var d = digitsOf(v); return d.length === 10 ? d.slice(0, 5) + " " + d.slice(5) : v || ""; }
+  function digitsOf(v) { return String(v || "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""); }
+  function goodPhone(v) { return /^[6-9]\d{9}$/.test(digitsOf(v)); }
+  function usePlace(id) {
+    var p = placeBy(id);
+    if (!p) return Promise.resolve(false);
+    setProfile({ at: id });
+    return goTo(p.pin, p.area);
   }
-  function placeSheet(l) {
-    var free = LABELS.filter(function (x) { return !S.places[x]; });
-    var old = l && S.places[l], d = { label: l || free[0] || "Other", area: old ? old.area : S.area, pin: old ? pinOf(old) : S.pin, address: old ? old.address : "" };
-    if (!l && !S.places[d.label] && S.profile.address && !placeNow()) d.address = S.profile.address;
+  function placeLine(p) { return [p.address, p.landmark, p.area].filter(Boolean).join(", "); }
+  function awayText(p) { var d = awayKm(p); return d == null ? "" : d < 0.3 ? "You are here" : (d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) + " km away"; }
+  function awayKm(p) {  // from this phone: to the marked door, or else to the middle of its PIN area
+    if (!S.near) return null;
+    if (p.lat != null) return gapKm(S.near, p);
+    var d = S.near.km[p.pin];
+    return d == null ? null : Math.max(d, 0.3);
+  }
+  function gapKm(a, b) { var r = Math.PI / 180; return 6371 * Math.hypot((b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), (b.lat - a.lat) * r); }
+  function nearestFirst() {
+    return S.places.slice().sort(function (a, b) { var x = awayKm(a), y = awayKm(b); return x == null || y == null ? 0 : x - y; });
+  }
+
+  /* where this phone is. Asked only when they tap a location button; looked up again on opening if they have allowed it before */
+  function myPosition() {
+    return new Promise(function (ok, no) {
+      if (!navigator.geolocation) { no("This phone does not share its location. Type your place instead."); return; }
+      navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
+        function (e) { no(e.code === 1 ? "Location is off for FrescoKart. Turn it on in your phone’s settings, or type your place." : "We could not find you. Try again in the open, or type your place."); },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    });
+  }
+  function lookAround() {
+    return myPosition().then(function (at) {
+      return FK.api("/api/m/here", { body: { lat: at.lat, lng: at.lng, pins: S.places.map(function (p) { return p.pin; }) } }).then(function (res) {
+        if (!res.ok) throw FK.msg(res);
+        S.near = { lat: at.lat, lng: at.lng, acc: at.acc, pin: res.data.pin, area: res.data.area, km: res.data.km };
+        return S.near;
+      });
+    });
+  }
+  function findMe(say, done) {
+    say("Finding you…", false);
+    lookAround().then(function (n) { if (n.pin) done(n.pin, n.area); else say("You are outside Kerala’s delivery areas. Type the place to deliver to.", true); },
+      function (why) { say(typeof why === "string" ? why : "We could not find you. Type your place instead.", true); });
+  }
+  function quietLook() {  // never asks: only when they have allowed it earlier
+    if (!S.places.length || !navigator.permissions || !navigator.permissions.query) return;
+    navigator.permissions.query({ name: "geolocation" }).then(function (r) {
+      if (r.state !== "granted") return;
+      lookAround().then(function () {
+        var now = chosen(), best = nearestFirst()[0], a = now && awayKm(now), b = awayKm(best);
+        if (b != null && b <= 2 && best !== now && (a == null || a - b >= 3) && !Object.keys(S.basket).length && !sheetOpen() && /^#\/?$/.test(hashOf()))
+          usePlace(best.id).then(function (ok) { if (ok) FK.toast("You are near " + best.label + ", so these are the shops there."); });
+        else if (/checkout/.test(location.hash) && !S.placing && !sheetOpen()) { keepForm(); keepPlace(render); }
+      }, function () { });
+    }, function () { });
+  }
+
+  var QUICK = ["Home", "Work", "Amma’s house", "Friend’s place"];
+  function placeSheet(id, use) {  // use: orders go there from now on
+    var old = placeBy(id), d = Object.assign({ label: "", area: S.area, pin: S.pin, address: "", landmark: "", who: "", phone: "", note: "", lat: null, lng: null }, old), said = "", other = !!d.phone, busy = false;
+    if (!old && !S.places.some(function (p) { return p.label === "Home"; })) d.label = "Home";
+    function field(n) { return document.getElementById("pl-" + n); }
+    function keep() { ["label", "address", "landmark", "who", "phone", "note"].forEach(function (n) { var el = field(n); if (el) d[n] = el.value; }); }
+    function err(n, text) { var e = document.getElementById("pe-" + n), el = field(n); if (e) e.textContent = text; if (el) { el.classList.toggle("bad", !!text); if (text) { shake(el); el.focus(); } } }
+    function choose() { keep(); findSheet(function (pin, name) { if (pin !== d.pin) { d.lat = d.lng = null; said = ""; } d.pin = pin; d.area = name; draw(); }); }
+    function mark() {
+      keep();
+      if (d.lat != null) { d.lat = d.lng = null; said = ""; redraw(); return; }
+      said = "Finding your door…"; redraw();
+      lookAround().then(function (n) {
+        if (!d.pin && n.pin) { d.pin = n.pin; d.area = n.area; }
+        if (n.acc > 80) said = "The signal is weak here, so the spot is not exact. Step outside and try again.";
+        else if (d.pin !== n.pin && awayKm({ pin: d.pin }) == null) return FK.api("/api/m/here", { body: { lat: n.lat, lng: n.lng, pins: [d.pin] } }).then(function (r) { put(n, r.ok ? r.data.km[d.pin] : null); });
+        else put(n, d.pin === n.pin ? 0 : S.near.km[d.pin]);
+        redraw();
+      }, function (why) { said = typeof why === "string" ? why : "We could not find you. Try again."; redraw(); });
+    }
+    function put(n, far) {
+      if (far != null && far > 8) said = "You are about " + Math.round(far) + " km from " + d.area + " now. Mark the door when you are there.";
+      else { d.lat = n.lat; d.lng = n.lng; said = ""; }
+      redraw();
+    }
+    function redraw() { if (!field("address")) return; var el = document.querySelector("#layer .sheet"), y = el.scrollTop; keep(); draw(); el.scrollTop = y; }
     function draw() {
-      FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>${l ? "Change this" : "Add an"}</i> address</h2>
-        <div class="seg" role="radiogroup" aria-label="Name this address" style="margin-top:16px">${LABELS.map(function (x) { return h`<button role="radio" aria-checked="${d.label === x}" data-l="${x}">${icon(LICON[x], 17)}${x}</button>`; })}</div>
-        <button class="spot" data-where style="margin-top:14px"><span class="hi">${icon("pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${d.pin ? d.area : "Choose the place"}</b><small>${d.pin || "Name or PIN code"}</small></span><span class="t13" style="font-weight:800;color:var(--green);padding-right:8px">${d.pin ? "Change" : ""}</span></button>
-        <label class="field" style="margin-top:16px">House or flat, street and a landmark<textarea class="input" id="pl-a" rows="3" maxlength="240" autocomplete="street-address" placeholder="Flat 4B, Pipeline Road, near the water tank">${d.address}</textarea></label><span class="ferr" id="pl-e" role="alert"></span>
-        <button class="btn lime split" data-ok style="margin-top:16px;height:60px;border-radius:30px"><span>Save this address</span><span class="go">${icon("check", 19, ' stroke-width="2.6"')}</span></button>
-        ${l ? h`<button class="link" data-del style="width:100%;justify-content:center;margin-top:6px;color:var(--red)">Remove it from this phone</button>` : ""}`);
-      var L = document.getElementById("layer"), a = document.getElementById("pl-a"), keep = function () { d.address = a.value; };
-      L.querySelectorAll("[data-l]").forEach(function (b) { b.onclick = function () { keep(); d.label = b.dataset.l; draw(); }; });
-      L.querySelector("[data-where]").onclick = function () { keep(); findSheet(function (pin, name) { d.pin = pin; d.area = name; draw(); }); };
-      a.oninput = function () { document.getElementById("pl-e").textContent = ""; a.classList.remove("bad"); };
-      L.querySelector("[data-ok]").onclick = function () {
-        keep(); d.address = d.address.trim();
-        if (!d.pin) { findSheet(function (pin, name) { d.pin = pin; d.area = name; draw(); }); return; }
-        if (d.address.length < 6) { document.getElementById("pl-e").textContent = "Add your house or flat number and street."; a.classList.add("bad"); shake(a); a.focus(); return; }
-        if (l && l !== d.label) delete S.places[l];
-        S.places[d.label] = { area: d.area, pin: d.pin, address: d.address };
-        FK.save("fkm-places", S.places); FK.closeSheet(); FK.toast(d.label + " saved");
-        usePlace(d.label);
-      };
+      FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>${old ? "Change" : "Add"}</i> ${old ? old.label : "a place"}</h2>
+        <label class="field" style="margin-top:16px">Call it<input class="input" id="pl-label" maxlength="24" autocomplete="off" placeholder="Home, Amma’s house, Beach flat" value="${d.label}"></label><span class="ferr" id="pe-label" role="alert"></span>
+        <div class="wrapc quick" role="group" aria-label="Names people use">${QUICK.map(function (x) { return h`<button class="chip" data-l="${x}" aria-pressed="${d.label === x}">${x}</button>`; })}</div>
+        <button class="spot" data-where style="margin-top:16px"><span class="hi">${icon("pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${d.pin ? d.area : "Choose the area"}</b><small>${d.pin || "Name or PIN code"}</small></span><span class="lk">${d.pin ? "Change" : ""}</span></button>
+        <label class="field" style="margin-top:16px">House or flat, and street<textarea class="input" id="pl-address" rows="2" maxlength="150" autocomplete="street-address" placeholder="Flat 4B, Pipeline Road">${d.address}</textarea></label><span class="ferr" id="pe-address" role="alert"></span>
+        <label class="field" style="margin-top:14px">Landmark (optional)<input class="input" id="pl-landmark" maxlength="70" autocomplete="off" placeholder="Near the water tank" value="${d.landmark}"></label>
+        <button class="spot" data-mark style="margin-top:14px" aria-pressed="${d.lat != null}"><span class="hi${d.lat != null ? " on" : ""}">${icon(d.lat != null ? "check" : "map", 19, ' stroke-width="2.4"')}</span><span class="stack" style="flex:1;gap:4px"><b>${d.lat != null ? "Your door is marked" : "I am at this door now"}</b><small role="status">${said || (d.lat != null ? "The rider’s map opens at the exact spot" : "Mark the exact spot for the rider’s map")}</small></span><span class="lk">${d.lat != null ? "Remove" : ""}</span></button>
+        <button class="spot swc2" role="switch" aria-checked="${other}" data-other style="margin-top:8px"><span class="hi">${icon("user", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>Someone else receives it</b><small>They give the door code and pay the rider</small></span><i class="sw" aria-hidden="true"></i></button>
+        ${other ? h`<label class="field" style="margin-top:14px">Their name<input class="input" id="pl-who" maxlength="60" autocomplete="off" placeholder="Amma" value="${d.who}"></label>
+          <label class="field" style="margin-top:14px">Their mobile number<input class="input" id="pl-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit number" value="${phoneText(d.phone)}"></label><span class="ferr" id="pe-phone" role="alert"></span>` : ""}
+        <label class="field" style="margin-top:14px">Note for the rider (optional)<input class="input" id="pl-note" maxlength="100" autocomplete="off" placeholder="Blue gate, second floor" value="${d.note}"></label>
+        <span class="ferr" id="pe-all" role="alert"></span>
+        <button class="btn lime split" data-ok style="margin-top:16px;height:60px;border-radius:30px"><span>Save this place</span><span class="go">${icon("check", 19, ' stroke-width="2.6"')}</span></button>
+        ${old ? h`<button class="link" data-del style="width:100%;justify-content:center;margin-top:6px;color:var(--red)">Remove this place</button>` : ""}`);
+      var L = document.getElementById("layer");
+      L.querySelectorAll("[data-l]").forEach(function (b) { b.onclick = function () { field("label").value = b.dataset.l; err("label", ""); L.querySelectorAll("[data-l]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
+      L.querySelector("[data-where]").onclick = choose;
+      L.querySelector("[data-mark]").onclick = mark;
+      L.querySelector("[data-other]").onclick = function () { other = !other; if (!other) { keep(); d.who = d.phone = ""; draw(); } else redraw(); };
+      ["label", "address", "phone"].forEach(function (n) { if (field(n)) field(n).oninput = function () { if (document.getElementById("pe-" + n).textContent) err(n, ""); }; });
+      L.querySelector("[data-ok]").onclick = save;
       var del = L.querySelector("[data-del]");
-      if (del) del.onclick = function () { delete S.places[l]; FK.save("fkm-places", S.places); if (S.profile.label === l) S.profile.label = ""; FK.save("fkm-profile", S.profile); FK.closeSheet(); keepPlace(render); FK.toast(l + " removed"); };
+      if (del) del.onclick = function () {
+        if (busy) return;
+        busy = true;
+        dropPlace(old.id).then(function (ok) { busy = false; if (ok) { FK.closeSheet(); keepPlace(render); FK.toast(old.label + " removed"); } });
+      };
+    }
+    function save() {
+      if (busy) return;
+      keep();
+      d.label = d.label.trim().replace(/\s+/g, " "); d.address = d.address.trim();
+      if (!d.label) { err("label", "Give it a name, so you can find it again."); return; }
+      if (S.places.some(function (p) { return p.id !== d.id && p.label.toLowerCase() === d.label.toLowerCase(); })) { err("label", "You already have a place called " + d.label + "."); return; }
+      if (!d.pin) { choose(); return; }
+      if (d.address.length < 6) { err("address", "Add the house or flat number and the street."); return; }
+      if (other && !goodPhone(d.phone)) { err("phone", "Enter a 10-digit mobile number."); return; }
+      busy = true;
+      var was = S.profile.at;
+      sendPlace(d).then(function (r) {
+        busy = false;
+        if (!r.id) { err("all", r.why); return; }
+        if (S.near) lookAround().catch(function () { });  // how far this one is
+        FK.closeSheet(); FK.toast(d.label + " saved");
+        if (use || was === r.id) usePlace(r.id); else keepPlace(render);
+      });
     }
     draw();
+  }
+  function sendPlace(d) {  // {id} once it is kept, or {why}
+    d = { id: d.id, label: d.label, area: d.area, pin: d.pin, address: d.address, landmark: d.landmark.trim(), who: d.who.trim(), phone: d.phone ? digitsOf(d.phone) : "", note: d.note.trim(), lat: d.lat, lng: d.lng };
+    if (inside()) return FK.api("/api/m/me/place", { auth: S.token, body: { place: d } }).then(function (res) {
+      if (res.status === 401) { forgetLogin(); return { why: "Your login has ended. Log in again under You." }; }
+      if (!res.ok) return { why: FK.msg(res) };
+      keepPlaces(res.data.places);
+      return { id: res.data.id };
+    });
+    if (!d.id) {
+      if (S.places.length >= 12) return Promise.resolve({ why: "You can keep 12 places. Remove one first." });
+      d.id = "p-" + Date.now();
+      keepPlaces(S.places.concat([d]));
+    } else keepPlaces(S.places.map(function (p) { return p.id === d.id ? d : p; }));
+    return Promise.resolve({ id: d.id });
+  }
+  function dropPlace(id) {
+    if (!inside()) { keepPlaces(S.places.filter(function (p) { return p.id !== id; })); return Promise.resolve(true); }
+    return FK.api("/api/m/me/place-remove", { auth: S.token, body: { id: id } }).then(function (res) {
+      if (!res.ok) { FK.toast(FK.msg(res), true); return false; }
+      keepPlaces(res.data.places);
+      return true;
+    });
+  }
+
+  /* ---------- the account: a mobile number checked with a code. Looking around and filling the basket never needs it ---------- */
+  function loginOn() { return !!(S.cat && S.cat.login); }
+  function inside() { return loginOn() && !!S.token; }
+  function forgetLogin() { S.token = ""; FK.drop("fkm-login"); }
+  function telForm(cls, word) {
+    return h`<form class="pinform telf ${cls}" novalidate><span class="cc" aria-hidden="true">+91</span>
+      <input name="tel" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel-national" placeholder="Mobile number" aria-label="Your mobile number" value="${phoneText(S.profile.phone)}">
+      <button class="btn lime" aria-label="${word}"><span class="go">${icon("arrow", 20, ' stroke-width="2.4"')}</span></button></form><span class="tel-e" role="alert"></span>`;
+  }
+  function wireTel(box, after) {
+    var f = box.querySelector(".telf"), inp = f.elements.namedItem("tel"), e = box.querySelector(".tel-e"), busy = false;
+    inp.oninput = function () { e.textContent = ""; };
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      if (busy) return;
+      if (!goodPhone(inp.value)) { e.textContent = "Enter a 10-digit mobile number."; shake(f); inp.focus(); return; }
+      busy = true; f.classList.add("busy");
+      askCode(digitsOf(inp.value)).then(function (r) {
+        busy = false; f.classList.remove("busy");
+        if (r.ok) codeSheet(digitsOf(inp.value), r.data.test, after); else { e.textContent = FK.msg(r); shake(f); }
+      });
+    };
+    return inp;
+  }
+  function askCode(phone) { return FK.api("/api/m/me/code", { body: { phone: phone } }); }
+  function welcome() {
+    $tabs.hidden = true;
+    FK.put($view, h`<div class="scroll wel">
+      <section class="stage"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
+        <div class="between"><span class="brand"><img src="/img/symbol-colour.svg" alt="">Fresco<span class="k" style="margin-left:-8px">Kart</span></span>
+          <button class="chip" data-act="skip">Skip</button></div>${townArt()}</section>
+      <section class="welb tide night">${FK.swell}<h1 class="ttl xl"><i>Many shops,</i>one delivery.</h1>
+        <p>Fish, meat, vegetables and groceries from shops near you, brought by one rider.</p>
+        ${telForm("", "Get my code")}
+        <small>We send a 6-digit code to check your number. <a href="/privacy.html">What we keep</a></small></section></div>`);
+    wireTel($view, function () { if (!S.pin && S.places.length > 1) areaSheet(); });
+  }
+  function loginSheet(why, after) {
+    FK.sheet(h`<h2 class="ttl" style="font-size:28px"><i style="font-size:27px">${why ? "One last thing," : "Log in with"}</i> your number</h2>
+      <p class="sub" style="margin:10px 0 16px;font-size:14.5px">${why || "Your places, orders and saved items then come with you to any phone."}</p>
+      ${telForm("line", "Get my code")}
+      <p class="hint" style="margin:12px 6px 0">We send a 6-digit code to check it. No password to remember.</p>`);
+    var inp = wireTel(document.querySelector("#layer .sheet"), after);
+    setTimeout(function () { inp.focus({ preventScroll: true }); }, 60);
+  }
+  var againTimer = null;
+  function codeSheet(phone, test, after) {
+    var busy = false, left = 30;
+    FK.sheet(h`<h2 class="ttl" style="font-size:28px"><i style="font-size:27px">Type the</i> 6-digit code</h2>
+      <p class="sub" style="margin:10px 0 16px;font-size:14.5px">Sent to +91 ${phoneText(phone)}. <button class="link inl" data-chg>Change</button></p>
+      <input class="input otp" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6-digit code" aria-describedby="otp-e">
+      <span class="ferr" id="otp-e" role="alert"></span>
+      <div class="note testn" id="otp-t">${test ? h`${icon("alert", 18)}<span><b>Test copy.</b> No SMS is sent. Your code is <b>${test}</b>.</span>` : ""}</div>
+      <button class="btn lime split" data-ok style="margin-top:16px;height:60px;border-radius:30px"><span>Continue</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></button>
+      <button class="link" data-again disabled style="width:100%;justify-content:center;margin-top:6px"></button>`);
+    var L = document.getElementById("layer"), inp = document.getElementById("otp"), e = document.getElementById("otp-e"), again = L.querySelector("[data-again]"), ok = L.querySelector("[data-ok]");
+    function tick() {
+      if (!document.body.contains(again)) { clearInterval(againTimer); return; }
+      again.disabled = left > 0; again.textContent = left > 0 ? "Send it again in " + left + " s" : "Send it again";
+      left--;
+    }
+    function count() { clearInterval(againTimer); left = 30; tick(); againTimer = setInterval(tick, 1000); }
+    function go() {
+      var code = inp.value.replace(/\D/g, "");
+      if (busy) return;
+      if (code.length < 6) { e.textContent = "The code has 6 digits."; shake(inp); inp.focus(); return; }
+      busy = true; ok.disabled = true;
+      FK.api("/api/m/me/login", { body: { phone: phone, code: code, keep: { name: S.profile.name || "", saved: S.saved, places: S.places,
+        orders: S.orders.filter(function (o) { return !o.lost; }).map(function (o) { return { id: o.id, t: o.t }; }) } } }).then(function (res) {
+        busy = false;
+        if (!document.body.contains(inp)) { if (res.ok) { enter(res.data); render(); } return; }
+        ok.disabled = false;
+        if (!res.ok) { e.textContent = FK.msg(res); inp.value = ""; shake(inp); inp.focus(); return; }
+        enter(res.data);
+        FK.buzz(30);
+        afterSheet(function () {
+          var first = (S.profile.name || "").trim().split(" ")[0], only = !S.pin && S.places.length === 1 && S.places[0];
+          FK.toast(first ? "Welcome, " + first : "You are in");
+          if (only) usePlace(only.id); else keepPlace(render);
+          if (after) after();
+        });
+      });
+    }
+    inp.oninput = function () { var v = inp.value.replace(/\D/g, "").slice(0, 6); if (v !== inp.value) inp.value = v; e.textContent = ""; if (v.length === 6) go(); };
+    inp.onkeydown = function (ev) { if (ev.key === "Enter") { ev.preventDefault(); go(); } };
+    ok.onclick = go;
+    L.querySelector("[data-chg]").onclick = function () { S.profile.phone = phone; loginSheet("", after); };
+    again.onclick = function () {
+      again.disabled = true;
+      askCode(phone).then(function (r) {
+        if (!document.body.contains(inp)) return;
+        e.textContent = r.ok ? "" : FK.msg(r);
+        if (r.ok && r.data.test) document.querySelector("#otp-t span").innerHTML = "<b>Test copy.</b> No SMS is sent. Your new code is <b>" + Number(r.data.test).toString().padStart(6, "0") + "</b>.";
+        if (r.ok) FK.toast("A new code is on its way");
+        count();
+      });
+    };
+    count();
+    setTimeout(function () { inp.focus({ preventScroll: true }); }, 60);
+  }
+  /* the account is what counts: this phone now shows what it holds */
+  function enter(d) {
+    if (d.token) { S.token = d.token; FK.save("fkm-login", d.token); }
+    var me = d.me, was = placeBy(S.profile.at), on = {};
+    keepPlaces(me.places);
+    var same = was && me.places.filter(function (p) { return p.id === was.id || (p.pin === was.pin && p.address.toLowerCase() === was.address.toLowerCase()); })[0];
+    setProfile({ name: me.name, phone: digitsOf(me.phone), at: same ? same.id : "" });
+    me.orders.forEach(function (o) { on[o.id] = 1; });
+    S.orders = me.orders.concat(S.orders.filter(function (o) { return !on[o.id] && !o.lost; })).sort(function (a, b) { return b.id - a.id; }).slice(0, 30);
+    FK.save("fkm-orders", S.orders);
+    S.saved = me.saved; FK.save("fkm-saved", S.saved);
+  }
+  function syncMe() {  // on opening: places and orders made on another phone
+    if (!inside()) return Promise.resolve();
+    return FK.api("/api/m/me", { auth: S.token }).then(function (res) {
+      if (res.status === 401) { forgetLogin(); FK.toast("Please log in again to see your places and orders."); return; }
+      if (res.ok && !S.placing) enter(res.data);
+    });
+  }
+  /* nothing of theirs stays on this phone; the place, and with "basket" the basket too, can stay so the shops are still there */
+  function forgetAll(everything) {
+    ["profile", "orders", "recent", "saved", "places", "asks", "tip", "list", "login"].concat(everything ? ["area", "pin", "basket"] : []).forEach(function (k) { FK.drop("fkm-" + k); });
+    S.profile = {}; S.orders = []; S.recent = []; S.saved = []; S.places = []; S.asks = {}; S.tip = 0; S.list = ""; S.lfix = {}; S.token = ""; S.near = null;
+    if (everything) { S.basket = {}; S.area = ""; S.pin = ""; }
+  }
+  function afterSheet(go) {  // closes the sheet, and goes on once its own step is taken back
+    var step = history.state && history.state.sheet;
+    if (step) window.addEventListener("popstate", function () { setTimeout(go, 0); }, { once: true });
+    FK.closeSheet();
+    if (!step) go();
+  }
+  function logoutSheet() {
+    FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Log</i> out?</h2><p class="sub" style="margin:10px 0 18px;font-size:14.5px">Your places, orders and saved items leave this phone. They come back when you log in with the same number.${S.orders.some(isLive) ? " That goes for the door code of the order on its way too." : ""}</p>
+      <div style="display:flex;flex-direction:column;gap:8px"><button class="btn red" data-yes>Yes, log out</button><button class="btn dark" data-close>Stay logged in</button></div>`);
+    document.querySelector("#layer [data-yes]").onclick = function () { forgetAll(false); afterSheet(function () { swap("#/"); render(); FK.toast("You are logged out"); }); };
+  }
+  function goneSheet() {
+    FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Delete</i> your account?</h2>
+      <div style="margin:12px 0 18px"><div class="rule"><span class="hi">${icon("close", 19)}</span><span class="stack" style="gap:4px"><b class="h3">Deleted for good</b><span class="t13 muted">Your number, name, places and saved items, and your name, number and address on past orders.</span></span></div>
+        <div class="rule"><span class="hi">${icon("receipt", 19)}</span><span class="stack" style="gap:4px"><b class="h3">What stays</b><span class="t13 muted">The items and amounts of past orders, without your details, for the shops’ and our accounts.</span></span></div></div>
+      <span class="ferr" id="gone-e" role="alert" style="margin:0 0 12px"></span>
+      <div style="display:flex;flex-direction:column;gap:8px"><button class="btn red" data-yes>Delete my account</button><button class="btn dark" data-close>Keep it</button></div>`);
+    var yes = document.querySelector("#layer [data-yes]");
+    yes.onclick = function () {
+      yes.disabled = true;
+      FK.api("/api/m/me/delete", { auth: S.token, body: { sure: true } }).then(function (res) {
+        if (!res.ok) { yes.disabled = false; document.getElementById("gone-e").textContent = FK.msg(res); return; }
+        forgetAll(true);
+        afterSheet(function () { swap("#/"); FK.toast("Your account is deleted"); loadCatalog().then(render); });
+      });
+    };
   }
 
   /* ---------- you: everything this phone remembers ---------- */
   function meScreen() {
     tabs("me");
     var p = S.profile, who = (p.name || "").trim().split(" ")[0], live = S.orders.filter(isLive).length, kept = S.saved.filter(function (i) { return byId[i]; }).length;
-    var spots = LABELS.filter(function (l) { return S.places[l]; }), row = function (href, ic, text, sub, out) {
+    var row = function (href, ic, text, sub, out) {
       return h`<a class="merow" href="${href}" ${out ? FK.raw('target="_blank" rel="noopener"') : ""}><span class="hi">${icon(ic, 20)}</span><span class="stack" style="flex:1"><b class="h3">${text}</b>${sub ? h`<span class="t13 muted">${sub}</span>` : ""}</span>${icon("next", 19)}</a>`;
     };
     FK.put($view, h`<div class="scroll under"><header class="hm mehd"><img class="lines" src="/img/home/line-top.webp" alt="" width="1448" height="255">
         <div class="between"><a class="icon-btn" href="${backTo("#/")}" aria-label="Back">${icon("back", 22)}</a><button class="chip" data-act="edit-me" style="height:44px;border:0">${who ? "Edit" : "Add your name"}</button></div>
-        <h1 class="ttl xl"><i>${who ? "Good to see you," : "This is"}</i>${who || "your corner."}</h1>${p.phone ? h`<p>${p.phone}</p>` : ""}</header>
+        <h1 class="ttl xl"><i>${who ? "Good to see you," : "This is"}</i>${who || "your corner."}</h1>${p.phone ? h`<p>${phoneText(p.phone)}</p>` : ""}</header>
+      ${loginOn() && !S.token ? h`<button class="tide night loginc" data-act="login">${FK.swell}<span class="stack" style="flex:1;gap:7px"><b><i>Log in</i> with your number</b><small>Your places, orders and saved items on any phone</small></span><span class="go">${icon("arrow", 20, ' stroke-width="2.4"')}</span></button>` : ""}
       <div class="megrid">
         <a class="mt lime" href="#/orders"><span class="mi2">${icon("receipt", 21)}</span><b>Orders</b><small>${live ? live + " on the way" : S.orders.length ? S.orders.length + " so far" : "None yet"}</small></a>
         <a class="mt tn-meat" href="#/saved"><span class="mi2">${icon("heart", 21)}</span><b>Saved</b><small>${kept ? kept + (kept === 1 ? " item" : " items") : "Tap a heart to keep"}</small></a>
         <a class="mt tn-fish wide" href="#/list"><span class="mi2">${icon("note", 21)}</span><b>Shopping list</b><small>Paste it and fill the basket at once</small><img src="/img/home/bag.webp" alt=""></a></div>
-      <div class="sechead"><h2><i>Your</i> addresses</h2></div>
-      <section class="card flush" style="padding:0 6px 0 8px">${spots.map(function (l) {
-        return h`<button class="merow" data-act="spot" data-l="${l}"><span class="hi">${icon(LICON[l], 20)}</span><span class="stack" style="flex:1"><b class="h3">${l}</b><span class="t13 muted">${S.places[l].address}, ${S.places[l].area}</span></span><span class="t13" style="font-weight:800;color:var(--green);padding-right:8px">Edit</span></button>`;
-      })}${spots.length < 3 ? h`<button class="merow" data-act="spot" data-l=""><span class="hi">${icon("plus", 20)}</span><span class="stack" style="flex:1"><b class="h3">Add ${spots.length ? "another" : "an address"}</b><span class="t13 muted">Home, work or a friend’s place</span></span></button>` : ""}</section>
+      <div class="sechead"><h2><i>Your</i> places</h2></div>
+      <section class="card flush" style="padding:0 6px 0 8px">${S.places.map(function (x) {
+        return h`<button class="merow" data-act="spot" data-l="${x.id}"><span class="hi">${icon(placeIcon(x.label), 20)}</span><span class="stack" style="flex:1"><b class="h3">${x.label}</b><span class="t13 muted">${placeLine(x)}</span>${x.phone ? h`<span class="t13 muted">${x.who || "Someone else"} receives it</span>` : ""}</span><span class="lk">Edit</span></button>`;
+      })}<button class="merow" data-act="spot" data-l=""><span class="hi">${icon("plus", 20)}</span><span class="stack" style="flex:1"><b class="h3">Add ${S.places.length ? "another place" : "a place"}</b><span class="t13 muted">Home, work, Amma’s house: call it what you like</span></span></button></section>
       <div class="sechead"><h2><i>Help</i> and more</h2></div>
       <section class="card flush" style="padding:0 6px 0 8px">
         ${row("https://wa.me/919995136137?text=" + encodeURIComponent("Hi FrescoKart, I need help."), "chat", "Message us", "FrescoKart on WhatsApp", true)}
+        ${S.cat && S.cat.help ? row("https://wa.me/919995136137?text=" + encodeURIComponent("Hi " + S.cat.help + ", I have a complaint about FrescoKart."), "user", "Complaints", S.cat.help + " answers them, 99951 36137", true) : ""}
         <button class="merow" data-act="rules"><span class="hi">${icon("alert", 20)}</span><span class="stack" style="flex:1"><b class="h3">Cancelling and paying</b><span class="t13 muted">How it works, in five lines</span></span>${icon("next", 19)}</button>
         ${FK.install.possible() ? h`<button class="merow" data-act="install"><span class="hi">${icon("box", 20)}</span><span class="stack" style="flex:1"><b class="h3">Add the app to this phone</b><span class="t13 muted">Free, opens in one tap</span></span>${icon("next", 19)}</button>` : ""}
         ${row("/join/?role=shop&src=app-me", "store", "Sell on FrescoKart", "For shop owners")}
         ${row("/join/?role=rider&src=app-me", "bike", "Ride with us", "Deliver in your own area")}
         ${row("/privacy.html", "key", "Privacy", "What we keep and why")}</section>
-      <button class="link" data-act="wipe" style="width:100%;justify-content:center;margin-top:10px;color:var(--muted)">Clear my details from this phone</button></div>`);
+      ${inside() ? h`<div class="grid2 pad" style="margin-top:14px"><button class="btn line" data-act="logout">Log out</button><button class="btn red" data-act="gone">Delete account</button></div>`
+        : h`<button class="link" data-act="wipe" style="width:100%;justify-content:center;margin-top:10px;color:var(--muted)">Clear my details from this phone</button>`}</div>`);
     floatBar();
   }
   function editMe() {
-    FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>About</i> you</h2><p class="sub" style="margin:8px 0 16px">Kept on this phone. Shops and riders see it only on your orders.</p>
+    var guest = !loginOn();
+    FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>About</i> you</h2><p class="sub" style="margin:8px 0 16px">${inside() ? "Shops and riders see your name only on your orders." : "Kept on this phone. Shops and riders see it only on your orders."}</p>
       <label class="field">Your name<input class="input" id="me-n" maxlength="60" autocomplete="name" value="${S.profile.name || ""}"></label>
-      <label class="field" style="margin-top:14px">Mobile number<input class="input" id="me-p" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" value="${S.profile.phone || ""}"></label>
+      ${guest ? h`<label class="field" style="margin-top:14px">Mobile number<input class="input" id="me-p" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" value="${S.profile.phone || ""}"></label>`
+        : S.token ? h`<p class="hint" style="margin:12px 6px 0">You are logged in with ${phoneText(S.profile.phone)}. To use another number, log out first.</p>` : ""}
       <button class="btn lime split" data-ok style="margin-top:18px;height:60px;border-radius:30px"><span>Save</span><span class="go">${icon("check", 19, ' stroke-width="2.6"')}</span></button>`);
     document.querySelector("#layer [data-ok]").onclick = function () {
-      S.profile = Object.assign({}, S.profile, { name: document.getElementById("me-n").value.trim(), phone: document.getElementById("me-p").value.trim() });
-      FK.save("fkm-profile", S.profile); FK.closeSheet(); keepPlace(render);
+      saveName(document.getElementById("me-n").value.trim());
+      if (guest) setProfile({ phone: document.getElementById("me-p").value.trim() });
+      FK.closeSheet(); keepPlace(render);
     };
+  }
+  function saveName(v) {
+    if (v === (S.profile.name || "")) return;
+    setProfile({ name: v });
+    if (inside()) FK.api("/api/m/me/save", { auth: S.token, body: { name: v } });
   }
   function rulesSheet() {
     var rows = [["check", "Cancel free until a shop starts.", "The Cancel button is on your order until then."],
       ["scale", "After that, your items are being cut and packed.", "The app cannot cancel any more. Message us and we will talk to the shop."],
       ["bag", "An item a shop cannot give is not charged.", "The other shops’ items still come."],
       ["cash", "You pay for what is packed.", "If a shop packs a little less, you pay less."],
-      ["chat", "Something wrong with an item?", "Message us with your order number, and a photo if you can."]];
+      ["chat", "Something wrong with an item?", "Message us on WhatsApp, 99951 36137, with your order number and a photo if you can." + (S.cat && S.cat.help ? " " + S.cat.help + " answers complaints." : "")]];
     FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Cancelling</i> and paying</h2>
       <div style="margin:12px 0 18px">${rows.map(function (r) { return h`<div class="rule"><span class="hi">${icon(r[0], 19)}</span><span class="stack" style="gap:4px"><b class="h3">${r[1]}</b><span class="t13 muted">${r[2]}</span></span></div>`; })}</div>
       <button class="btn dark" data-close>Got it</button>`);
@@ -949,12 +1284,8 @@
     FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Clear</i> this phone?</h2><p class="sub" style="margin:10px 0 18px;font-size:14.5px">Your name, number, addresses, saved items, list, basket and order history leave this phone. ${S.orders.some(isLive) ? "You also lose the door code of the order on its way." : ""}</p>
       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn red" data-yes>Yes, clear it</button><button class="btn dark" data-close>Keep everything</button></div>`);
     document.querySelector("#layer [data-yes]").onclick = function () {
-      ["area", "pin", "basket", "profile", "orders", "recent", "saved", "places", "asks", "tip", "list"].forEach(function (k) { FK.drop("fkm-" + k); });
-      S.basket = {}; S.profile = {}; S.orders = []; S.recent = []; S.saved = []; S.places = {}; S.asks = {}; S.tip = 0; S.list = ""; S.lfix = {}; S.area = ""; S.pin = "";
-      var step = history.state && history.state.sheet, home = function () { swap("#/"); FK.toast("Cleared"); loadCatalog().then(render); };
-      if (step) window.addEventListener("popstate", function () { setTimeout(home, 0); }, { once: true });  // the sheet's own step goes back first
-      FK.closeSheet();
-      if (!step) home();
+      forgetAll(true);
+      afterSheet(function () { swap("#/"); FK.toast("Cleared"); loadCatalog().then(render); });
     };
   }
 
@@ -1094,6 +1425,7 @@
         <div role="radiogroup" aria-label="Pick one" style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${whys.map(function (w) { return h`<button class="tile-opt" role="radio" aria-checked="${pick.why === w}" data-why="${w}" style="justify-content:flex-start;padding:0 18px">${w}</button>`; })}</div>
         ${ask ? h`<div class="sechead" style="padding:18px 4px 10px"><h2 style="font-size:19px"><i style="font-size:18px">Which</i> item?</h2></div><div class="wrapc" style="padding:0">${lines.map(function (l) { return h`<button class="chip" aria-pressed="${!!pick.items[l]}" data-it="${l}">${l}</button>`; })}</div>` : ""}
         ${done && pick.why ? h`<div class="note a" style="margin:14px 0 0">${icon("bag", 20)}<span>Add a photo of it in the chat. It helps us settle it faster.</span></div>` : ""}
+        ${S.cat && S.cat.help ? h`<p class="hint" style="margin:14px 6px 0">${S.cat.help} answers complaints at FrescoKart, on WhatsApp and phone: 99951 36137.</p>` : ""}
         <a class="btn lime split" data-go href="https://wa.me/919995136137?text=${encodeURIComponent(text)}" target="_blank" rel="noopener" style="margin-top:16px;height:60px;border-radius:30px"><span>Open WhatsApp</span><span class="go">${icon("chat", 19)}</span></a>`);
       var L = document.getElementById("layer");
       L.querySelectorAll("[data-why]").forEach(function (b) { b.onclick = function () { pick.why = b.dataset.why; draw(); }; });
@@ -1106,8 +1438,16 @@
   /* what each button on these screens does */
   var more = {
     save: function (t, id) { var on = !isSaved(id); keepItem(id, on); t.setAttribute("aria-pressed", String(on)); if (on) FK.buzz(15); FK.toast(on ? "Saved. Find it under You." : "Removed from saved items"); },
-    spot: function (t) { placeSheet(t.dataset.l || ""); },
-    "edit-me": editMe, rules: rulesSheet, wipe: wipeSheet,
+    spot: function (t) { var v = t.dataset.l; placeSheet(/^\d+$/.test(v) ? Number(v) : v); },
+    newplace: function () { keepForm(); placeSheet("", true); },
+    "edit-me": editMe, rules: rulesSheet, wipe: wipeSheet, logout: logoutSheet, gone: goneSheet,
+    login: function () { loginSheet(""); },
+    skip: function () { S.skip = true; FK.save("fkm-skip", true); render(); },
+    here: function (t) {
+      var hint = document.getElementById("here-h");
+      t.disabled = true;
+      findMe(function (text, bad) { if (hint) { hint.textContent = text; hint.classList.toggle("bad", bad); } if (bad) t.disabled = false; }, moveTo);
+    },
     eg: function (t) { S.list = (S.list.trim() ? S.list.trim() + "\n" : "") + t.dataset.q; FK.save("fkm-list", S.list); listScreen(); },
     ltick: function (t) { var l = listLines()[Number(t.dataset.i)]; S.lfix[l.text] = Object.assign({}, S.lfix[l.text], { off: !l.off }); drawList(); },
     lswap: function (t) { var l = listLines()[Number(t.dataset.i)]; pickSheet(["For", "“" + l.text + "”"], l.all.slice(0, 8), "Pick", function (id) { S.lfix[l.text] = { id: id }; drawList(); }); },
@@ -1132,17 +1472,6 @@
     ask: function (t) { var k = t.dataset.k; S.asks[k] = !S.asks[k]; FK.save("fkm-asks", S.asks); t.setAttribute("aria-pressed", String(S.asks[k])); },
     tip: function (t) { var v = Number(t.dataset.v); if (!v) { tipSheet(); return; } setTip(S.tip === v ? 0 : v); keepPlace(render); },
     bill: function () { document.getElementById("bill").scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); },
-    lab: function (t) {
-      keepForm();
-      var l = t.dataset.l, was = S.profile.label, typed = (S.profile.address || "").trim();
-      if (was === l) S.profile.label = "";
-      else if (S.places[l]) usePlace(l);
-      else {  // a new name for what is typed; an address that already has a name is not copied under a second one
-        if (LABELS.some(function (x) { return S.places[x] && S.places[x].address === typed; })) S.profile.address = "";
-        S.profile.label = l;
-      }
-      FK.save("fkm-profile", S.profile); keepPlace(render);
-    },
     help: function () { if (S.now) helpSheet(S.now); }
   };
 
@@ -1191,7 +1520,7 @@
   }
   function route(B) {
     var n = B.groups.length;
-    return h`<section class="trip" aria-label="${n} ${n === 1 ? "shop" : "shops"}, one delivery"><b>${n > 1 ? h`${n} shops, <i>one rider</i>` : h`${bare(B.groups[0].shop.name)}, <i>to your door</i>`}</b>${way(B.groups.map(function (g) { return g.shop; }), null)}</section>`;
+    return h`<section class="trip" aria-label="${n} ${n === 1 ? "shop" : "shops"}, one delivery"><b>${n > 1 ? h`${n} shops, <i>one rider</i>` : h`${bare(B.groups[0].shop.name)}, <i>to your door</i>`}</b>${usually() ? h`<small class="tm">${icon("clock", 15, ' stroke-width="2.2"')}Usually here in ${usually()}</small>` : ""}${way(B.groups.map(function (g) { return g.shop; }), null)}</section>`;
   }
   /* sold out, or the shop has closed: said once, at the top, with a way out for each */
   function goneCard(B) {
@@ -1245,11 +1574,11 @@
       floatBar();
       return;
     }
-    var place = placeNow();
+    var spot = chosen();
     FK.put($view, h`<div class="bar"><a class="icon-btn" href="${/checkout/.test(backTo("")) ? "#/" : backTo("#/")}" aria-label="Back">${icon("back", 22)}</a>
       <h1><i>Your</i> basket<small>${B.count} ${B.count === 1 ? "item" : "items"} from ${B.groups.length} ${B.groups.length === 1 ? "shop" : "shops"}</small></h1></div>
       <div class="scroll" style="padding-bottom:calc(${B.count ? 130 : 30}px + var(--safe-b))">
-        <button class="toadd" data-act="area"><span class="hi">${icon(place ? LICON[place] : "pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${place ? place + ", " + S.area : "To " + (S.area || "your place")}</b>${place ? h`<small>${S.places[place].address}</small>` : h`<small>Tap to change the area or pick an address</small>`}</span>${icon("down", 18, ' stroke-width="2.4"')}</button>
+        <button class="toadd" data-act="area"><span class="hi">${icon(spot ? placeIcon(spot.label) : "pin", 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${spot ? spot.label + ", " + S.area : "To " + (S.area || "your place")}</b><small>${spot ? spot.address : "Tap to pick a place"}</small></span>${icon("down", 18, ' stroke-width="2.4"')}</button>
         ${goneCard(B)}
         ${B.count ? route(B) : ""}
         ${B.groups.map(function (g) {
@@ -1284,16 +1613,19 @@
     if (!B.count || B.gone.length) { swap("#/basket"); return; }
     var p = S.profile;
     if (!S.cat.upi) p.pay = "cash";
-    var pay = p.pay || "cash";
+    var pay = p.pay || "cash", spot = chosen(), far = spot && awayKm(spot);
     FK.put($view, h`<div class="bar"><a class="icon-btn" href="#/basket" aria-label="Back to basket">${icon("back", 22)}</a><h1><i>Almost</i> there</h1></div>
       <form class="scroll" id="co" novalidate style="padding-bottom:calc(130px + var(--safe-b))">
-        <section class="card" style="padding:20px 18px 22px;margin-top:4px">
-          <div class="between"><b class="h2" style="font-size:20px">Deliver to</b><button type="button" class="chip" data-act="area">${icon("pin", 15, ' style="color:var(--green)"')}${S.area}${icon("down", 15)}</button></div>
-          <div class="labs" role="group" aria-label="Name this address">${LABELS.map(function (l) { return h`<button type="button" class="chip" data-act="lab" data-l="${l}" aria-pressed="${p.label === l}">${icon(LICON[l], 16)}${l}${S.places[l] && p.label !== l ? h`<i class="dotg" title="Saved"></i>` : ""}</button>`; })}</div>
-          <p class="hint" id="lab-h" style="margin:9px 2px 0">${p.label ? (S.places[p.label] && S.places[p.label].address === p.address ? "Your saved address." : "We keep this as " + p.label + " on this phone.") : "Pick a name to keep this address for next time."}</p>
-          <label class="field" style="margin-top:16px">House or flat, street and a landmark<textarea class="input" name="address" rows="3" maxlength="240" required autocomplete="street-address" aria-describedby="e-address" placeholder="Flat 4B, Pipeline Road, near the water tank">${p.address || ""}</textarea></label><span class="ferr" id="e-address" role="alert"></span>
-          <label class="field" style="margin-top:16px">Mobile number<input class="input" name="phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" required aria-describedby="e-phone" placeholder="10-digit number" value="${p.phone || ""}"></label><span class="ferr" id="e-phone" role="alert"></span>
-          <label class="field" style="margin-top:16px">Your name<input class="input" name="name" maxlength="60" autocomplete="name" placeholder="So the rider knows who to ask for" value="${p.name || ""}"></label>
+        <section class="card dest" style="margin-top:4px"><div class="between"><b class="h2" style="font-size:20px">Deliver to</b>${spot ? h`<button type="button" class="chip" data-act="area">Change</button>` : ""}</div>
+          ${spot ? h`<button type="button" class="dp" data-act="spot" data-l="${spot.id}" aria-label="Edit ${spot.label}"><span class="hi">${icon(placeIcon(spot.label), 21)}</span><span class="stack" style="flex:1;gap:5px"><b>${spot.label}</b><span>${placeLine(spot)}</span>${spot.note ? h`<span class="muted">For the rider: ${spot.note}</span>` : ""}</span><span class="lk">Edit</span></button>
+            ${spot.phone ? h`<p class="recv">${icon("user", 17, ' stroke-width="2.2"')}<span><b>${spot.who || phoneText(spot.phone)}</b> receives it${spot.who ? h`, ${phoneText(spot.phone)}` : ""}</span></p>` : far != null && far > 4 ? h`<p class="recv farw">${icon("alert", 17, ' stroke-width="2.2"')}<span>You are about <b>${Math.round(far)} km</b> from ${spot.label} now. Is this the right place?</span></p>` : ""}`
+            : h`<button type="button" class="spot add2" data-act="${S.places.length ? "area" : "newplace"}" id="no-place"><span class="hi">${icon("plus", 19, ' stroke-width="2.4"')}</span><span class="stack" style="flex:1;gap:4px"><b>${S.places.length ? "Choose or add a place" : "Add your address"}</b><small>In ${S.area}, ${S.pin}</small></span></button>`}
+          <span class="ferr" id="e-place" role="alert"></span></section>
+        <section class="card" style="padding:18px 18px 20px">
+          ${loginOn() ? (S.token ? h`<div class="between" style="min-height:30px;margin-bottom:14px"><span class="stack" style="gap:5px"><span class="t13 muted">Your number</span><b class="h3">${phoneText(p.phone)}</b></span><span class="pill g">${icon("check", 14, ' stroke-width="3"')}Checked</span></div>` : "")
+            : h`<label class="field">Your mobile number<input class="input" name="phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" required aria-describedby="e-phone" placeholder="10-digit number" value="${p.phone || ""}"></label><span class="ferr" id="e-phone" role="alert"></span><div style="height:14px"></div>`}
+          <label class="field">Your name<input class="input" name="name" maxlength="60" autocomplete="name" placeholder="So the rider knows who to ask for" value="${p.name || ""}"></label>
+          ${loginOn() && !S.token ? h`<p class="hint" style="margin:10px 4px 0">We check your mobile number with a code when you place the order.</p>` : ""}
         </section>
         <div class="sechead"><h2><i>Tell the</i> rider</h2></div>
         <div class="wrapc">${ASKS.map(function (a) { return h`<button type="button" class="chip" data-act="ask" data-k="${a[0]}" aria-pressed="${!!S.asks[a[0]]}">${a[1]}</button>`; })}</div>
@@ -1326,7 +1658,6 @@
     f.oninput = function (e) {  // keep what is typed, even if they go back to the basket; clear the red once they fix it
       keepForm();
       if (e.target.name) fieldErr(e.target.name, "");
-      if (e.target.name === "address" && S.profile.label) document.getElementById("lab-h").textContent = "We keep this as " + S.profile.label + " on this phone.";
     };
     floatBar();
   }
@@ -1335,15 +1666,16 @@
     var f = document.getElementById("co");
     if (!f) return null;
     var el = function (n) { return f.elements.namedItem(n); };  // f.name would be the form's own name, so go through elements
-    return { f: f, el: el, d: { name: el("name").value.trim(), phone: el("phone").value.trim(), address: el("address").value.trim(),
+    return { f: f, el: el, d: { name: el("name").value.trim(), phone: el("phone") ? el("phone").value.trim() : S.profile.phone || "",
       notes: el("notes").value.trim(), consent: el("consent").checked } };
   }
-  function keepForm() { var v = formValues(); if (v) { S.profile = Object.assign({}, S.profile, v.d); FK.save("fkm-profile", S.profile); } }
+  function keepForm() { var v = formValues(); if (v) setProfile(v.d); }
   function fieldErr(name, text) {  // the message sits right under its field, where they are looking
     var box = document.getElementById("e-" + name), v = formValues();
     if (!box || !v) return;
     box.textContent = text;
-    var el = v.el(name);
+    var el = name === "place" ? document.getElementById("no-place") : v.el(name);
+    if (!el) return;
     if (name === "consent") document.getElementById("consent-c").classList.toggle("bad", !!text);
     else el.classList.toggle("bad", !!text);
     el.setAttribute("aria-invalid", String(!!text));
@@ -1353,18 +1685,17 @@
     if (S.placing) return;
     var v = formValues(), err = document.getElementById("co-err");
     if (!v) return;
-    var d = v.d;
+    var d = v.d, spot = chosen();
     var pay = S.profile.pay || "cash";
-    S.profile = Object.assign({}, S.profile, d, { pay: pay });
-    FK.save("fkm-profile", S.profile);
-    var digits = d.phone.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
-    var bad = [["address", d.address.length < 6 ? "Add your house or flat number and street." : ""],
-      ["phone", !/^[6-9]\d{9}$/.test(digits) ? "Enter a 10-digit mobile number." : ""],
+    setProfile({ name: d.name, phone: d.phone, notes: d.notes, consent: d.consent, pay: pay });
+    var bad = [["place", spot ? "" : "Add the address this order goes to."],
+      ["phone", !loginOn() && !goodPhone(d.phone) ? "Enter a 10-digit mobile number." : ""],
       ["consent", !d.consent ? "Tick the box so the shop and the rider can reach you." : ""]];
     bad.forEach(function (b) { fieldErr(b[0], b[1]); });
     var first = bad.filter(function (b) { return b[1]; })[0];
     if (first) {
-      var el = v.el(first[0]);
+      if (first[0] === "place" && !S.places.length) { placeSheet("", true); return; }  // nothing to choose from: straight to the address
+      var el = first[0] === "place" ? document.getElementById("no-place") : v.el(first[0]);
       el.focus({ preventScroll: true });
       (el.closest(".field, .check") || el).scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
       shake(el.closest(".check") || el);
@@ -1372,10 +1703,8 @@
     }
     err.textContent = "";
     if (basketLines().gone.length) { swap("#/basket"); FK.toast("Something just sold out. Please check your basket.", true); return; }
-    if (S.profile.label) {  // the address they named is kept for next time
-      S.places[S.profile.label] = { area: S.area, pin: S.pin, address: d.address };
-      FK.save("fkm-places", S.places);
-    }
+    if (loginOn() && !S.token) { loginSheet("The rider calls this number at your door.", place); return; }  // the order goes on by itself after the code
+    saveName(d.name);
     var keys = Object.keys(S.basket).filter(function (k) { return byId[k]; }), tip = basketLines().tip;
     var items = keys.map(function (k) { return { item_id: Number(k), qty: S.basket[k].q, cut: S.basket[k].cut || "" }; });
     var remember = keys.map(function (k) {  // kept on this phone, so "Order again" can refill the basket later
@@ -1385,11 +1714,14 @@
     S.placing = true;
     var btn = $view.querySelector("[data-act=place]"), lbl = btn.querySelector(".lbl");
     btn.disabled = true; lbl.textContent = "Placing…";
-    FK.api("/api/m/orders", { body: { name: d.name, phone: digits, area: S.area, pin: S.pin, address: d.address, notes: noteText(d.notes), consent: true, pay_mode: pay, tip: tip, items: items } })
+    var other = !!spot.phone, mine = digitsOf(d.phone);
+    FK.api("/api/m/orders", { auth: inside() ? S.token : "", body: { name: other ? spot.who || "" : d.name, phone: other ? digitsOf(spot.phone) : mine, area: S.area, pin: S.pin, address: spot.address, notes: noteText(d.notes), consent: true, pay_mode: pay, tip: tip, items: items,
+      door: { landmark: spot.landmark || "", note: spot.note || "", lat: spot.lat, lng: spot.lng, by_name: d.name, by_phone: mine } } })
       .then(function (res) {
         S.placing = false;
         if (!res.ok) {
           btn.disabled = false; lbl.textContent = "Place order";
+          if (res.status === 401 && res.data.error === "login") { forgetLogin(); loginSheet("Please log in again to place this order.", place); return; }
           err.textContent = FK.msg(res);
           FK.toast(FK.msg(res), true);  // the line above the button can be scrolled out of sight
           if (res.data && ["closed", "stock", "items", "far"].indexOf(res.data.error) >= 0) loadCatalog();
@@ -1499,6 +1831,8 @@
           <span style="flex:0 0 auto;width:56px;height:56px;border-radius:50%;background:var(--mint);overflow:hidden"><img src="/img/home/rider.webp" alt="" style="display:block;width:72px;margin:3px 0 0 -8px"></span>
           <span class="stack" style="flex:1;gap:5px"><b class="h2" style="font-size:18px">${bare(o.rider.name)}</b><span class="t13 muted">${o.status === "picked" ? "Riding to you now" : "Collecting from the shops"}</span></span>
           <a class="add" href="${FK.tel(o.rider.phone)}" aria-label="Call ${bare(o.rider.name)}" style="width:52px;height:52px;border-radius:50%">${icon("phone", 21)}</a></section>` : ""}
+        ${o.to && live && o.status !== "placed" ? h`<section class="card" style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:14px 14px 14px 20px"><span class="stack" style="flex:1;gap:5px"><b class="h3">${o.to.name || phoneText(o.to.phone)} receives it</b><span class="t13 muted">Send them the door code and the amount</span></span>
+          <a class="btn sm dark" href="https://wa.me/${o.to.phone.replace(/\D/g, "")}?text=${encodeURIComponent("FrescoKart is bringing an order for you, " + o.ref + ". Give this code to the rider when the bag is in your hand: " + o.code + ". To pay at the door: about " + FK.rs(o.total) + ", by " + (o.pay_mode === "upi" ? "UPI" : "cash") + ".")}" target="_blank" rel="noopener">Send${icon("chat", 17)}</a></section>` : ""}
         ${o.can_cancel ? h`<section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding:16px 16px 16px 20px"><span class="stack"><b class="h3">Changed your mind?</b><span class="t13 muted">Free until a shop starts on it</span></span><button class="btn sm red" data-act="cancel">Cancel</button></section>` : ""}
         <div style="padding:24px 22px 6px">${timeline(o)}</div>
         ${o.shops.map(function (s) {
@@ -1575,7 +1909,7 @@
           ${live ? h`<a class="rb" href="#/order/${o.id}">Follow this order${icon("arrow", 17, ' stroke-width="2.4"')}</a>`
             : o.items && o.items.length && S.cat ? h`<button class="rb" data-act="reorder" data-id="${o.id}">${icon("refresh", 17)}Order again</button>` : ""}
         </section>`;
-      }) : h`<div class="zero"><img src="/img/home/bag.webp" alt=""><h2><i>No orders</i> yet</h2><p>Orders you place on this phone show here.</p><a class="btn dark split" href="#/"><span>Start shopping</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></a></div>`}
+      }) : h`<div class="zero"><img src="/img/home/bag.webp" alt=""><h2><i>No orders</i> yet</h2><p>${loginOn() && !S.token ? h`Ordered before on another phone? <button class="link inl" data-act="login">Log in</button>` : "Your orders show here, with each step to your door."}</p><a class="btn dark split" href="#/"><span>Start shopping</span><span class="go">${icon("arrow", 19, ' stroke-width="2.4"')}</span></a></div>`}
       ${list.length ? FK.install.card({ key: "fkm-install", icon: "/app/icon-192.png", title: "Follow orders in one tap", text: "Add FrescoKart to your home screen.", days: 14 }) : ""}
     </div>`);
     floatBar();
@@ -1583,8 +1917,8 @@
 
   function moveTo(pin, name) {
     FK.closeSheet();
-    var l = S.profile.label;  // an address saved in another place is not where this order goes
-    if (l && S.places[l] && pinOf(S.places[l]) !== pin) { S.profile.label = ""; if (S.profile.address === S.places[l].address) S.profile.address = ""; FK.save("fkm-profile", S.profile); }
+    var there = S.places.filter(function (p) { return p.pin === pin; }), now = placeBy(S.profile.at);  // a place saved elsewhere is not where this order goes
+    if (!now || now.pin !== pin) setProfile({ at: there.length === 1 ? there[0].id : "" });
     goTo(pin, name);
   }
 
@@ -1619,7 +1953,10 @@
   function findSheet(done) {
     FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Where</i> are you?</h2>
       <label class="pinform" style="margin-top:16px;box-shadow:0 0 0 1.5px var(--line)">${icon("search", 21, ' stroke-width="2.2" style="flex:none;color:var(--green)"')}<input id="pk" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="Place or PIN code" aria-label="Your place or PIN code"></label>
+      <button class="spot add2" id="pk-me" style="margin-top:10px"><span class="hi">${icon("pin", 19, ' stroke-width="2.4"')}</span><span class="stack" style="flex:1;gap:4px"><b>Use my location</b><small role="status"></small></span></button>
       <div id="pk-r" class="found" role="status"></div>`);
+    var me = document.getElementById("pk-me"), meSays = me.querySelector("small");
+    me.onclick = function () { me.disabled = true; findMe(function (text, bad) { meSays.textContent = text; if (bad) me.disabled = false; }, function (pin, name) { if (document.body.contains(me)) done(pin, name); }); };
     var inp = document.getElementById("pk"), box = document.getElementById("pk-r");
     function draw() {
       if (!document.body.contains(box)) return;
@@ -1639,16 +1976,19 @@
 
   function areaSheet() {
     if (!S.cat) return;
-    var spots = LABELS.filter(function (l) { return S.places[l]; }), now = placeNow();
+    var now = chosen(), list = nearestFirst();
     FK.sheet(h`<h2 class="ttl" id="ar-l" style="font-size:26px"><i>Where should</i> we deliver?</h2>
-      ${spots.length ? h`<div role="radiogroup" aria-label="Your addresses" style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${spots.map(function (l) { return h`<button class="spot" role="radio" aria-checked="${now === l}" data-spot="${l}"><span class="hi">${icon(LICON[l], 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${l}</b><small>${S.places[l].address}, ${S.places[l].area}</small></span></button>`; })}</div>` : ""}
-      ${spots.length < 3 ? h`<button class="spot add2" data-new><span class="hi">${icon("plus", 19, ' stroke-width="2.4"')}</span><b>Add ${spots.length ? "another" : "your"} address</b></button>` : ""}
+      ${list.length ? h`<div role="radiogroup" aria-label="Your places" style="display:flex;flex-direction:column;gap:8px;margin-top:16px">${list.map(function (p) { var far = awayText(p); return h`<button class="spot" role="radio" aria-checked="${now === p}" data-spot="${p.id}"><span class="hi">${icon(placeIcon(p.label), 19)}</span><span class="stack" style="flex:1;gap:4px"><b>${p.label}</b><small>${placeLine(p)}</small></span>${far ? h`<span class="lk km">${far}</span>` : ""}</button>`; })}</div>` : ""}
+      ${list.length < 12 ? h`<button class="spot add2" data-new><span class="hi">${icon("plus", 19, ' stroke-width="2.4"')}</span><b>Add ${list.length ? "another place" : "your address"}</b></button>` : ""}
+      ${loginOn() && !S.token ? h`<button class="spot add2" data-log><span class="hi">${icon("user", 19, ' stroke-width="2.2"')}</span><span class="stack" style="gap:4px"><b>Log in</b><small>To see the places you saved before</small></span></button>` : ""}
       <p class="sub" style="margin:18px 0 10px">${S.pin ? h`Showing shops near <b>${S.area}</b>, ${S.pin}.` : "We show the shops near the place you choose."}</p>
-      <button class="spot" data-where><span class="hi">${icon("search", 19, ' stroke-width="2.4"')}</span><b>Look in another place</b></button>`);
-    document.querySelector("#layer [data-where]").onclick = function () { keepForm(); findSheet(moveTo); };
-    document.querySelectorAll("#layer [data-spot]").forEach(function (b) { b.onclick = function () { keepForm(); FK.closeSheet(); usePlace(b.dataset.spot); }; });
-    var nw = document.querySelector("#layer [data-new]");
-    if (nw) nw.onclick = function () { keepForm(); placeSheet(""); };
+      <button class="spot" data-where><span class="hi">${icon("search", 19, ' stroke-width="2.4"')}</span><b>Look in another area</b></button>`);
+    var L = document.getElementById("layer");
+    L.querySelector("[data-where]").onclick = function () { keepForm(); findSheet(moveTo); };
+    L.querySelectorAll("[data-spot]").forEach(function (b) { b.onclick = function () { var v = b.dataset.spot; keepForm(); FK.closeSheet(); usePlace(/^\d+$/.test(v) ? Number(v) : v); }; });
+    var nw = L.querySelector("[data-new]"), lg = L.querySelector("[data-log]");
+    if (nw) nw.onclick = function () { keepForm(); placeSheet("", true); };
+    if (lg) lg.onclick = function () { keepForm(); loginSheet(""); };
   }
 
   /* ---------- events ---------- */
@@ -1718,7 +2058,7 @@
     }
     else if (act === "reorder") reorder(id);
     else if (act === "area") areaSheet();
-    else if (act === "where") findSheet(moveTo);
+    else if (act === "where") { if (S.places.length) areaSheet(); else findSheet(moveTo); }
     else if (act === "checkout") {
       var stop = $view.querySelector(".stop");  // a closed shop, or one below its smallest order: show why, do not just refuse
       if (stop) { stop.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); shake(stop); }
@@ -1770,6 +2110,8 @@
   function sheetOpen() { return !!document.querySelector("#layer .sheet"); }
   FK.sheet = function (inner, onClose) {
     var fresh = !sheetOpen();
+    var t = document.querySelector(".toast");
+    if (t) t.remove();  // it would cover what the sheet asks
     if (fresh) { opener = document.activeElement; history.pushState({ sheet: 1 }, "", location.href); }
     rawSheet(inner, onClose);
     if (fresh) pull(document.querySelector("#layer .sheet"));
@@ -1806,8 +2148,8 @@
       if (r[0] === "all") return allScreen();
       if (r[0] === "list") return listScreen();
       if (r[0] === "saved") return savedScreen();
-      if (r[0] === "me") return meScreen();
     }
+    if (r[0] === "me" && S.cat) return meScreen();  // also where no shop delivers yet: to change a place, log out or delete the account
     if (r[0] === "shop" && S.cat) return shopScreen(Number(r[1]));
     if (r[0] === "basket" && S.cat) return basket();
     if (r[0] === "checkout" && S.cat) return checkout();
@@ -1832,6 +2174,7 @@
     if (flyNext) { fly(flyNext[0], flyNext[1]); flyNext = null; }
   });
   window.addEventListener("storage", function (e) {  // the app is open in another tab too: both show the same basket
+    if (e.key === "fkm-login" && FK.load("fkm-login", "") !== S.token) { location.reload(); return; }  // logged in or out over there
     if (e.key !== "fkm-basket") return;
     S.basket = FK.load("fkm-basket", {});
     if (S.cat && !S.placing && !sheetOpen() && !/checkout|order\//.test(location.hash)) keepPlace(render);
@@ -1844,6 +2187,9 @@
   FK.registerSW("/app/sw.js", "/app/");
   FK.install.onChange = function () { var a = document.activeElement; if (!/checkout|order\//.test(location.hash) && !(a && a.tagName === "INPUT")) keepPlace(render); };
   render();
-  loadCatalog().then(render);
+  loadCatalog().then(function () {
+    render();
+    syncMe().then(function () { if (S.token && !sheetOpen() && !/checkout|order\//.test(location.hash)) keepPlace(render); quietLook(); });
+  });
   setInterval(function () { if (!/order\/|checkout/.test(location.hash) && document.visibilityState === "visible") loadCatalog().then(function () { if (!document.activeElement || document.activeElement.tagName !== "INPUT") keepPlace(render); }); }, 60000);
 })();

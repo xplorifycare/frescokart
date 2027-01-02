@@ -124,7 +124,7 @@
               <span style="font:italic 300 16px/1 var(--body)">You earn</span>
               <div class="between" style="align-items:flex-end"><span style="font:800 54px/56px var(--display);letter-spacing:-.045em;color:var(--lime)">${FK.rs(o.rider_pay + (o.tip || 0))}</span>
                 <span class="stack" style="align-items:flex-end;gap:7px;padding-bottom:6px"><span class="pill" style="background:#fff;color:var(--night)">${icon(o.pay_mode === "cash" ? "cash" : "qr", 14, ' stroke-width="2.2"')}${o.pay_mode === "cash" ? "Cash at door" : "UPI at door"}</span>
-                <span class="t12" style="color:var(--on-dark)">${o.shops.length} ${o.shops.length === 1 ? "pickup" : "pickups"}, 1 drop</span>${o.tip ? h`<span class="t12" style="color:var(--lime)">${FK.rs(o.tip)} of it is a tip</span>` : ""}</span></div>
+                <span class="t12" style="color:var(--on-dark)">${o.shops.length} ${o.shops.length === 1 ? "pickup" : "pickups"}, 1 drop${o.km >= 1 ? ", about " + o.km + " km" : ""}</span>${o.tip ? h`<span class="t12" style="color:var(--lime)">${FK.rs(o.tip)} of it is a tip</span>` : ""}</span></div>
               ${stops(o.shops, o.area, o.total, o.pay_mode)}</div>
             <div style="padding:0 10px 10px">${FK.slide("Slide to accept", "claim", 'data-id="' + o.id + '"', "lime")}</div>
           </section>`;
@@ -173,9 +173,11 @@
           </section>`;
         })}
         <section class="card" style="padding:16px;${allPicked ? "" : "background:var(--tile);border-color:transparent"}" aria-label="Drop">
-          <div style="display:flex;align-items:center;gap:12px"><span class="stack" style="flex:1;gap:6px"><span class="kicker muted">DROP</span><b class="h2">${o.name || "Customer"}</b><span class="sub">${o.address}, ${o.area}</span></span>
+          <div style="display:flex;align-items:center;gap:12px"><span class="stack" style="flex:1;gap:6px"><span class="kicker muted">DROP</span><b class="h2">${o.name || "Customer"}</b><span class="sub">${o.address}, ${o.area}</span>${o.landmark ? h`<span class="t13" style="font-weight:700">${o.landmark}</span>` : ""}</span>
             <a class="add" href="${FK.tel(o.phone)}" aria-label="Call ${o.name || "the customer"}" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("phone", 20)}</a>
-            <a class="add" href="${mapTo([o.address, o.area, o.postal].filter(Boolean).join(", "))}" target="_blank" rel="noopener" aria-label="Map to the customer" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("map", 20)}</a></div>
+            <a class="add" href="${o.spot ? "https://www.google.com/maps/dir/?api=1&destination=" + o.spot.join(",") : mapTo([o.address, o.area, o.postal].filter(Boolean).join(", "))}" target="_blank" rel="noopener" aria-label="Map to the customer" style="width:48px;height:48px;border-radius:50%;background:var(--mint);color:var(--green)">${icon("map", 20)}</a></div>
+          ${o.spot ? h`<div class="note a" style="margin:12px 0 0">${icon("map", 18)}<span>The customer marked the exact door. The map button takes you there.</span></div>` : ""}
+          ${o.door_note ? h`<div class="note a" style="margin:12px 0 0">${icon("pin", 18)}<span><b>At the door:</b> ${o.door_note}</span></div>` : ""}
           ${o.notes ? h`<div class="note a" style="margin:12px 0 0">${icon("chat", 18)}<span>“${o.notes}”</span></div>` : ""}
           ${allPicked ? "" : h`<p class="hint" style="margin:10px 0 0">Pick up from every shop first.</p>`}
         </section>

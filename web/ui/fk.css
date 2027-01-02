@@ -196,7 +196,7 @@ svg{flex:0 0 auto}
 
 /* forms */
 .field{display:flex;flex-direction:column;gap:7px;font:700 12.5px/1 var(--body);color:var(--ink2)}
-.field+.field{margin-top:14px}
+.field+.field{margin-top:14px}.grid2>.field{margin-top:0}
 .input{width:100%;height:52px;padding:0 18px;border:1.5px solid var(--line);border-radius:20px;background:#fff;font:600 15px/1 var(--body);color:var(--ink)}
 textarea.input{height:auto;padding:14px 18px;line-height:1.45;resize:none}
 .input:focus{outline:0;border-color:var(--night);box-shadow:0 0 0 3px rgba(200,244,111,.6)}
