@@ -420,5 +420,5 @@ textarea.input{height:auto;padding:14px 18px;line-height:1.45;resize:none}
 .pickb{width:100%;text-align:left}.pickb>span{flex:1;min-width:0;padding:0 8px 0 10px;font:700 17px/1.2 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pickb small{font:600 14px/1 var(--body);color:var(--muted)}.pickb .btn{flex:none;padding:0 20px;display:inline-flex;align-items:center}
 .joinb{height:60px;border-radius:30px;margin-top:12px}
-.picks{display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:min(340px,42vh);max-height:46vh;overflow:auto;overscroll-behavior:contain}
-.picks .sub{margin:6px 4px}.picks .spot{flex:none}
+.found{display:flex;flex-direction:column;gap:8px;margin-top:14px;min-height:min(340px,42vh);max-height:46vh;overflow:auto;overscroll-behavior:contain}
+.found .sub{margin:6px 4px}.found .spot{flex:none}

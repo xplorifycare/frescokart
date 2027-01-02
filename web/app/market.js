@@ -1619,7 +1619,7 @@
   function findSheet(done) {
     FK.sheet(h`<h2 class="ttl" style="font-size:26px"><i>Where</i> are you?</h2>
       <label class="pinform" style="margin-top:16px;box-shadow:0 0 0 1.5px var(--line)">${icon("search", 21, ' stroke-width="2.2" style="flex:none;color:var(--green)"')}<input id="pk" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="Place or PIN code" aria-label="Your place or PIN code"></label>
-      <div id="pk-r" class="picks" role="status"></div>`);
+      <div id="pk-r" class="found" role="status"></div>`);
     var inp = document.getElementById("pk"), box = document.getElementById("pk-r");
     function draw() {
       if (!document.body.contains(box)) return;
