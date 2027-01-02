@@ -80,6 +80,8 @@ The earlier kit app (kits, fish, cook-along mode) is parked in `kits-app/`. To b
 
 **Phone alerts (Telegram).** Create a bot with @BotFather, add its token as `FK_TG_TOKEN` in Vercel and redeploy, press Start in the bot, then press "Find my chat" on `/admin/leads`. Every sign-up then reaches your phone, and Vercel Cron sends a summary each evening around 9 PM IST (`crons` in `vercel.json`). Set `CRON_SECRET` in Vercel so nobody else can trigger it.
 
+**When a shop does not answer.** The same bot tells you when a shop leaves an order unanswered for 2 minutes (`FK_M_ANSWER_SECS`), with the shop's number to call. The check runs whenever a customer, shop or rider app asks for news. If no app is open at all, nothing triggers it, so once you are on a paid Vercel plan add `{"path": "/api/m/tick", "schedule": "* * * * *"}` to `crons` in `vercel.json`: then it runs every minute by itself. The free plan allows one run a day only.
+
 **Share preview.** WhatsApp shows `web/img/og.jpg` when someone shares the link.
 
 **Kerala places.** `web/join/data/places.json` and `server/kerala_places.py` come from the Department of Posts PIN directory on data.gov.in (5,057 post offices, 1,427 PIN areas). Run `python build_places.py` to refresh them; it takes 15 minutes or more because the site only gives 10 rows per request. Place names use postal spellings (Edapally, Calicut); the page's search ignores doubled letters, so "edappally" still finds Edapally.
@@ -123,6 +125,8 @@ Edit `web/index.html`, `web/home.css` and `web/home.js` directly, then commit. E
 | `FK_M_AREAS` | Pilot delivery areas, separated by commas. Default `Edappally,Palarivattom,Kaloor`. |
 | `FK_M_DELIVERY_FEE`, `FK_M_EXTRA_SHOP_FEE`, `FK_M_FREE_OVER` | Delivery fee for one shop, extra for each more shop, and the basket value that makes delivery free. Defaults 30, 10 and 1599 (examples). |
 | `FK_M_SHOP_FEE_PCT` | FrescoKart's share of a new shop's sales. Default 10 (example; each shop can have its own on the admin page). |
+| `FK_M_FREE_DAYS` | Days a new shop pays no fee, counted from its first order. Default 30. Each shop can have its own on the admin page. |
+| `FK_M_ANSWER_SECS` | How long a shop may leave an order unanswered before you get a Telegram. Default 120 seconds. |
 | `FK_M_RIDER_TRIP`, `FK_M_RIDER_EXTRA` | Rider pay per trip and per extra pickup. Defaults 40 and 10 (examples). |
 | `FK_M_LIMIT_ORDERS`, `FK_M_LIMIT_STATUS` | Marketplace orders and live-order checks per visitor per hour. Defaults 12 and 900. |
 

@@ -96,7 +96,9 @@
     bike: '<circle cx="6" cy="16.5" r="3.5"/><circle cx="18" cy="16.5" r="3.5"/><path d="M6 16.5L10 9.5h6l2 7M10 9.5L9 6.5H7M12 16.5l3-7"/>',
     qr: '<path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h2.5V16h-2.5zM17.5 17.5h2v2h-2zM17.5 13.5h2M13.5 19.5h2"/>',
     scale: '<path d="M5 20h14M6.5 20l1-9h9l1 9M12 11V7M7 7h10"/><circle cx="12" cy="15.5" r="1.5"/>',
-    chat: '<path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5z"/>', "in": '<path d="M17.5 6.5l-11 11M6.5 9.5v8h8"/>',
+    chat: '<path d="M4.5 5.5h15v10h-8l-4.5 4v-4H4.5z"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', wifi: '<path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.5a3 3 0 0 1 4 0"/>',
+    plug: '<rect x="3" y="8" width="15" height="8" rx="2"/><path d="M21 11v2M6.5 11v2"/>', desk: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    "in": '<path d="M17.5 6.5l-11 11M6.5 9.5v8h8"/>',
     mute: '<path d="M4.5 9.5v5H8l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5"/>', swap: '<path d="M6 8h12l-3-3.5M18 16H6l3 3.5"/>',
     note: '<path d="M5 4.5h14v15H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
     grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="3.25"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="3.25"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="3.25"/>',
@@ -199,6 +201,7 @@
     if (on && !lock) navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }).catch(function () { });
     if (!on && lock) { lock.release(); lock = null; }
   };
+  FK.isAwake = function () { return !!lock; };  // true while the phone has promised to keep the screen on
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && wantLock) FK.keepAwake(true); });
 
   /* ---------- the FrescoKart ring: three rising notes, repeated until stopped ---------- */
@@ -228,6 +231,7 @@
     note(659, t, 0.35, v); note(784, t + 0.32, 0.35, v); note(1047, t + 0.64, 0.6, v);
   };
   FK.ring = function (on) {
+    if (on && ringTimer) return;  // already ringing: starting again at every check would keep it from getting louder
     clearInterval(ringTimer); ringTimer = null;
     if (!on) return;
     var n = 0;

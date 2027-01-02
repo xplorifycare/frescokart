@@ -9,6 +9,7 @@ JSON routes, all under /api/m/ (on Vercel they reach api/market.py through a rew
   public  GET catalog, POST orders, GET order?id=&t=, POST order-cancel
   login   POST login {role: "shop" | "rider", phone, pin}
   shop    GET shop/me, GET shop/orders, POST shop/order, POST shop/open, GET shop/items, POST shop/items, GET shop/money
+  timer   GET tick  (Authorization: Bearer CRON_SECRET) sends the alerts for shops that do not answer, see unanswered()
   rider   GET rider/me, POST rider/online, GET rider/jobs, POST rider/job, GET rider/money
 The admin page /admin/market (same password as /admin) adds shops and riders, can follow or cancel any order, and
 records the money: payouts to shops and riders, cash handed in by riders, and UPI payments seen in the bank.
@@ -43,6 +44,8 @@ DELIVERY_FEE = _num("FK_M_DELIVERY_FEE", 30)       # one shop
 EXTRA_SHOP_FEE = _num("FK_M_EXTRA_SHOP_FEE", 10)   # each extra shop in the same order
 FREE_DELIVERY_OVER = _num("FK_M_FREE_OVER", 1599)  # basket value that makes delivery free
 SHOP_FEE_PCT = _num("FK_M_SHOP_FEE_PCT", 10)       # FrescoKart's share of each shop's sales
+FREE_DAYS = int(_num("FK_M_FREE_DAYS", 30))        # a new shop pays no fee for this many days, counted from its first order
+ANSWER_SECS = max(20, int(_num("FK_M_ANSWER_SECS", 120)))  # a shop that has not answered by then sets off a Telegram to the owner
 RIDER_TRIP_PAY = _num("FK_M_RIDER_TRIP", 40)
 RIDER_EXTRA_PICKUP = _num("FK_M_RIDER_EXTRA", 10)
 AREAS = [a.strip() for a in (os.environ.get("FK_M_AREAS") or "Edappally,Palarivattom,Kaloor").split(",") if a.strip()]
@@ -100,9 +103,13 @@ CREATE TABLE IF NOT EXISTS m_money(
 CREATE UNIQUE INDEX IF NOT EXISTS m_money_once ON m_money(kind, party, party_id, order_id);
 CREATE INDEX IF NOT EXISTS m_money_party ON m_money(party, party_id);
 CREATE TABLE IF NOT EXISTS m_tips(order_id INTEGER PRIMARY KEY, amount REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS m_terms(shop_id INTEGER PRIMARY KEY, free_days INTEGER NOT NULL, free_from TEXT);
+CREATE TABLE IF NOT EXISTS m_alerts(
+  order_id INTEGER NOT NULL, shop_id INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, tried_at TEXT, sent_at TEXT,
+  PRIMARY KEY(order_id, shop_id));
 """
 SCHEMA_PG = SCHEMA_SQLITE.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY").replace(" REAL", " DOUBLE PRECISION")
-TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money", "m_tips")
+TABLES = ("m_shops", "m_items", "m_riders", "m_orders", "m_order_shops", "m_order_items", "m_money", "m_tips", "m_terms", "m_alerts")
 
 # Starting items for a new shop, by kind. Shops change prices and add their own items in the partner app.
 # The fish carry their photo here; other items find one through photo_for() below, by name.
@@ -369,6 +376,95 @@ def order_detail(c, oid, viewer):
     return d
 
 
+# ---------------------------------------------------------------- the shop's fee
+#
+# A new shop pays nothing for its first FREE_DAYS days, then its normal fee (m_shops.fee_pct). The days start with the first order
+# a rider collects, not on the day it joined, so a shop that waits a week for its first order loses none of them. Day 1 is the day
+# of that order in India, and the fee starts at midnight after the last free day. A shop with no row in m_terms always pays its fee.
+
+def _ist_date(iso):
+    return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(IST).date()
+
+
+def terms_of(c, shop_id):
+    return c.execute("SELECT * FROM m_terms WHERE shop_id=?", (shop_id,)).fetchone()
+
+
+def set_terms(c, shop_id, days):
+    c.execute("INSERT INTO m_terms(shop_id,free_days) VALUES(?,?) ON CONFLICT(shop_id) DO UPDATE SET free_days=excluded.free_days", (shop_id, days))
+
+
+def is_free(terms, at):
+    return bool(terms and terms["free_days"] > 0 and (not terms["free_from"] or (_ist_date(at) - _ist_date(terms["free_from"])).days < terms["free_days"]))
+
+
+def fee_on(terms, pct, at):
+    """The fee, in percent, on a sale at this moment (a UTC time)."""
+    return 0.0 if is_free(terms, at) else pct
+
+
+def fee_view(core, terms, pct):
+    """What the shop and the admin see: the fee now, the fee after the free days, and the last free day once they have started."""
+    free = is_free(terms, core.now_iso())
+    last = (_ist_date(terms["free_from"]) + timedelta(days=terms["free_days"] - 1)).isoformat() if terms and terms["free_from"] and terms["free_days"] > 0 else ""
+    return {"now": 0.0 if free else pct, "after": pct, "free": free, "days": terms["free_days"] if terms else 0, "last": last}
+
+
+# ---------------------------------------------------------------- a shop that does not answer
+
+SWEEP_SECS = 10  # look for silent shops at most this often in one process
+_swept = 0.0
+
+
+def unanswered(core):
+    """Telegram the owner, once, about each shop that has left an order unanswered for ANSWER_SECS. Returns how many were sent.
+
+    Nothing on the server runs by itself, so the apps drive this: it is called whenever a customer, shop or rider app asks for
+    news (every 8 seconds or so), when the admin page opens, and by /api/m/tick, which a timer can call every minute.
+    The message has no customer details, only the shop, the order number and the amount. It never raises: a failed alert
+    must not break the page that happened to trigger it."""
+    global _swept
+    dm = core.demand
+    if not dm.TG_TOKEN or time.time() - _swept < SWEEP_SECS:
+        return 0
+    _swept = time.time()
+    try:
+        due = []
+        with closing(core.db()) as c:
+            rows = c.execute("SELECT os.order_id, os.shop_id, os.subtotal, o.created_at, s.name, s.phone,"
+                             " (SELECT COUNT(*) FROM m_order_items i WHERE i.order_id=os.order_id AND i.shop_id=os.shop_id) AS n"
+                             " FROM m_order_shops os JOIN m_orders o ON o.id=os.order_id JOIN m_shops s ON s.id=os.shop_id"
+                             " LEFT JOIN m_alerts a ON a.order_id=os.order_id AND a.shop_id=os.shop_id"
+                             " WHERE os.status='new' AND o.status NOT IN ('cancelled','delivered') AND o.created_at<=? AND o.created_at>=?"
+                             " AND a.sent_at IS NULL AND COALESCE(a.tries,0)<5 ORDER BY os.id LIMIT 10",
+                             (ago_utc(ANSWER_SECS), ago_utc(3 * 3600))).fetchall()
+            chat = dm._tg_chat(dm.settings(c)) if rows else ""
+            for r in rows if chat else ():
+                key, now = (r["order_id"], r["shop_id"]), core.now_iso()
+                c.execute("INSERT INTO m_alerts(order_id,shop_id) VALUES(?,?) ON CONFLICT DO NOTHING", key)
+                # whoever moves tried_at sends it, so two requests at the same moment send one message; a failed one is tried again in a minute
+                if c.execute("UPDATE m_alerts SET tries=tries+1, tried_at=? WHERE order_id=? AND shop_id=? AND sent_at IS NULL AND (tried_at IS NULL OR tried_at<=?)",
+                             (now,) + key + (ago_utc(60),)).rowcount:
+                    due.append(r)
+            c.commit()
+        sent = 0
+        for r in due:
+            mins = max(1, int((datetime.now(timezone.utc) - datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() // 60))
+            text = "No answer from %s\nOrder %s has waited %d %s. Rs %s, %d %s.\nCall the shop: %s" % (
+                r["name"], ref_of(r["order_id"]), mins, "minute" if mins == 1 else "minutes", "{:,.0f}".format(r["subtotal"]),
+                r["n"], "item" if r["n"] == 1 else "items", r["phone"])
+            if not dm.tg_send(core, chat, text, wait=True):
+                break  # Telegram is not answering; the page that asked must not wait for the rest. All are tried again in a minute
+            sent += 1
+            with closing(core.db()) as c:
+                c.execute("UPDATE m_alerts SET sent_at=? WHERE order_id=? AND shop_id=?", (core.now_iso(), r["order_id"], r["shop_id"]))
+                c.commit()
+        return sent
+    except Exception:
+        core.traceback.print_exc()
+        return 0
+
+
 # ---------------------------------------------------------------- money
 #
 # m_money is a record of every rupee, one row each, never edited. Amounts are whole rupees and always positive.
@@ -387,12 +483,13 @@ def book(c, core):
     sales = c.execute("SELECT os.order_id, os.shop_id, os.picked_at, os.subtotal, os.packed_total, s.fee_pct, o.demo FROM m_order_shops os"
                       " JOIN m_orders o ON o.id=os.order_id JOIN m_shops s ON s.id=os.shop_id"
                       " WHERE os.status='picked' AND o.status!='cancelled' AND NOT EXISTS (SELECT 1 FROM m_money m"
-                      " WHERE m.kind='sale' AND m.party='shop' AND m.party_id=os.shop_id AND m.order_id=os.order_id)").fetchall()
+                      " WHERE m.kind='sale' AND m.party='shop' AND m.party_id=os.shop_id AND m.order_id=os.order_id) ORDER BY os.picked_at, os.id").fetchall()
     for r in sales:
-        gross = rupees(r["packed_total"] if r["packed_total"] is not None else r["subtotal"])
-        fee = rupees(gross * r["fee_pct"] / 100.0)  # the fee on the day of the sale; a later change leaves old sales alone
+        gross, at = rupees(r["packed_total"] if r["packed_total"] is not None else r["subtotal"]), r["picked_at"] or core.now_iso()
+        c.execute("UPDATE m_terms SET free_from=? WHERE shop_id=? AND free_from IS NULL", (at, r["shop_id"]))  # the first order starts the free days
+        fee = rupees(gross * fee_on(terms_of(c, r["shop_id"]), r["fee_pct"], at) / 100.0)  # the fee on the day of the sale; a later change leaves old sales alone
         c.execute("INSERT INTO m_money(created_at,party,party_id,kind,order_id,amount,gross,fee,demo) VALUES(?,?,?,?,?,?,?,?,?)"
-                  " ON CONFLICT DO NOTHING", (r["picked_at"] or core.now_iso(), "shop", r["shop_id"], "sale", r["order_id"], gross - fee, gross, fee, r["demo"]))
+                  " ON CONFLICT DO NOTHING", (at, "shop", r["shop_id"], "sale", r["order_id"], gross - fee, gross, fee, r["demo"]))
     trips = c.execute("SELECT o.id, o.rider_id, o.rider_pay, o.total, o.cash_collected, o.pay_mode, o.delivered_at, o.demo FROM m_orders o"
                       " WHERE o.status='delivered' AND o.rider_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM m_money m"
                       " WHERE m.kind='trip' AND m.order_id=o.id)").fetchall()
@@ -599,14 +696,15 @@ def login(core, d):
 
 # ---------------------------------------------------------------- shop routes
 
-def shop_me(c, shop):
+def shop_me(core, c, shop):
+    fee = fee_view(core, terms_of(c, shop["id"]), shop["fee_pct"])
     since = today_start_utc()
     done = c.execute("SELECT amount, gross, fee FROM m_money WHERE party='shop' AND party_id=? AND kind='sale' AND void_at IS NULL"
                      " AND created_at>=?", (shop["id"], since)).fetchall()
     rejected = c.execute("SELECT COUNT(*) FROM m_order_shops os JOIN m_orders o ON o.id=os.order_id"
                          " WHERE os.shop_id=? AND os.status='rejected' AND o.created_at>=?", (shop["id"], since)).fetchone()[0]
     return {"id": shop["id"], "name": shop["name"], "kind": shop["kind"], "area": shop["area"], "open": bool(shop["is_open"]),
-            "fee_pct": shop["fee_pct"], "demo": bool(shop["demo"]),
+            "fee_pct": fee["now"], "fee": fee, "demo": bool(shop["demo"]),
             "today": {"orders": len(done), "sales": money(sum(r["gross"] for r in done)), "fee": money(sum(r["fee"] for r in done)),
                       "payout": money(sum(r["amount"] for r in done)), "rejected": rejected}}
 
@@ -849,7 +947,14 @@ def handle(h, core, method, route):
                 oid = 0
             if not core.LIMITER.allow(("m-status", ip), LIMIT_STATUS, 3600):
                 return h.send_json(429, {"ok": False, "error": "rate"})
-            return h.send_json(*customer_order(core, oid, (q.get("t") or [""])[0]))
+            out = customer_order(core, oid, (q.get("t") or [""])[0])
+            unanswered(core)
+            return h.send_json(*out)
+        if route == "tick" and method in ("GET", "HEAD"):
+            key = core.demand.CRON_SECRET
+            if key and not hmac.compare_digest((h.headers.get("Authorization") or "").encode(), ("Bearer " + key).encode()):
+                return h.send_json(401, {"ok": False, "error": "auth"})
+            return h.send_json(200, {"ok": True, "sent": unanswered(core)})
         if method != "POST" and route in ("orders", "order-cancel", "login", "shop/order", "shop/open", "rider/online", "rider/job"):
             return h.send_json(405, {"ok": False, "error": "method"})
         if method == "POST":
@@ -880,14 +985,16 @@ def handle(h, core, method, route):
             if route in ("shop/me", "shop/money", "rider/me", "rider/money"):
                 book(c, core)  # catches up orders finished before the money record existed
             if route == "shop/me":
-                return h.send_json(200, {"ok": True, "shop": shop_me(c, who)})
+                return h.send_json(200, {"ok": True, "shop": shop_me(core, c, who)})
             if route == "shop/money":
                 return h.send_json(200, {"ok": True, "owed": shop_owed(c, who["id"]), "entries": money_entries(c, "shop", who["id"])})
             if route == "rider/money":
                 return h.send_json(200, {"ok": True, "pay_owed": rider_owed(c, who["id"]), "cash_held": rider_cash(c, who["id"]),
                                          "entries": money_entries(c, "rider", who["id"])})
             if route == "shop/orders":
-                return h.send_json(200, {"ok": True, "orders": shop_orders(c, who), "open": bool(who["is_open"])})
+                out = {"ok": True, "orders": shop_orders(c, who), "open": bool(who["is_open"]), "now": core.now_iso(), "answer_secs": ANSWER_SECS}
+                unanswered(core)
+                return h.send_json(200, out)
             if route == "shop/order":
                 return h.send_json(*shop_action(core, c, who, data))
             if route == "shop/open":
@@ -906,7 +1013,9 @@ def handle(h, core, method, route):
                 c.commit()
                 return h.send_json(200, {"ok": True, "online": bool(data.get("online"))})
             if route == "rider/jobs":
-                return h.send_json(200, dict(ok=True, **rider_jobs(c, who)))
+                out = dict(ok=True, **rider_jobs(c, who))
+                unanswered(core)
+                return h.send_json(200, out)
             if route == "rider/job":
                 return h.send_json(*rider_action(core, c, who, data))
         return h.send_json(404, {"ok": False, "error": "not_found"})
@@ -947,12 +1056,16 @@ def admin_api(core, d):
             try:
                 fee = float(d.get("fee_pct") if d.get("fee_pct") not in (None, "") else SHOP_FEE_PCT)
                 min_order = float(d.get("min_order") or 0)
+                free = int(d.get("free_days") if d.get("free_days") not in (None, "") else FREE_DAYS)
             except (TypeError, ValueError):
-                return bad("fee", "The fee and the minimum order must be numbers.")
+                return bad("fee", "The fee, the free days and the minimum order must be numbers.")
+            if not 0 <= free <= 365:
+                return bad("free_days", "Free days must be from 0 to 365.")
             sid = c.insert_id("INSERT INTO m_shops(created_at,name,kind,area,address,phone,pin_hash,is_open,fee_pct,min_order,fssai,active,demo)"
                               " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                               (now, name, kind, area, core.clean(d.get("address"), 160), phone, pin_hash(pin), 0, fee, min_order,
                                core.clean(d.get("fssai"), 20), 1, 0))
+            set_terms(c, sid, free)
             if d.get("starter"):
                 add_items(c, core, sid, kind)
         elif action == "add_rider":
@@ -979,6 +1092,13 @@ def admin_api(core, d):
             if type(d.get("id")) is not int:
                 return bad("id", "Which shop?")
             c.execute("UPDATE m_shops SET is_open=? WHERE id=?", (1 if d.get("on") else 0, d["id"]))
+        elif action == "shop_free":
+            days = str(d.get("free_days") or "").strip()
+            if type(d.get("id")) is not int or not c.execute("SELECT id FROM m_shops WHERE id=?", (d["id"],)).fetchone():
+                return bad("id", "Which shop?")
+            if not re.fullmatch(r"[0-9]{1,3}", days) or int(days) > 365:
+                return bad("free_days", "Enter a whole number of days, from 0 to 365.")
+            set_terms(c, d["id"], int(days))
         elif action == "starter_items":
             s = c.execute("SELECT * FROM m_shops WHERE id=?", (d.get("id") if type(d.get("id")) is int else 0,)).fetchone()
             if not s:
@@ -1030,6 +1150,7 @@ def admin_api(core, d):
                 sid = c.insert_id("INSERT INTO m_shops(created_at,name,kind,area,address,phone,pin_hash,is_open,fee_pct,min_order,active,demo)"
                                   " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                                   (now, name, kind, area, address, phone, pin_hash(DEMO_PIN), 1, SHOP_FEE_PCT, 0, 1, 1))
+                set_terms(c, sid, FREE_DAYS)
                 add_items(c, core, sid, kind)
             if not c.execute("SELECT id FROM m_riders WHERE phone=?", (DEMO_RIDER[1],)).fetchone():
                 c.insert_id("INSERT INTO m_riders(created_at,name,phone,pin_hash,online,active,demo) VALUES(?,?,?,?,?,?,?)",
@@ -1038,8 +1159,9 @@ def admin_api(core, d):
             ids = [r["id"] for r in c.execute("SELECT id FROM m_shops WHERE demo=1").fetchall()]
             for sid in ids:
                 c.execute("DELETE FROM m_items WHERE shop_id=?", (sid,))
+                c.execute("DELETE FROM m_terms WHERE shop_id=?", (sid,))
             for r in c.execute("SELECT id FROM m_orders WHERE demo=1").fetchall():
-                for t in ("m_order_items", "m_order_shops", "m_tips"):
+                for t in ("m_order_items", "m_order_shops", "m_tips", "m_alerts"):
                     c.execute("DELETE FROM %s WHERE order_id=?" % t, (r["id"],))
                 c.execute("DELETE FROM m_orders WHERE id=?", (r["id"],))
             c.execute("DELETE FROM m_money WHERE demo=1")
@@ -1083,6 +1205,7 @@ setTimeout(function(){if(!document.querySelector("input:focus,select:focus"))loc
 
 def render_admin(core):
     esc = html.escape
+    unanswered(core)
     with closing(core.db()) as c:
         book(c, core)
         shops = c.execute("SELECT s.*, (SELECT COUNT(*) FROM m_items i WHERE i.shop_id=s.id) AS n_items FROM m_shops s ORDER BY s.id").fetchall()
@@ -1092,6 +1215,9 @@ def render_admin(core):
         dues += [("rider", r["id"], r["name"], rider_owed(c, r["id"]), rider_cash(c, r["id"])) for r in riders]
         upi_open = c.execute("SELECT * FROM m_money WHERE kind='upi' AND checked_at IS NULL ORDER BY id DESC LIMIT 60").fetchall()
         paid = c.execute("SELECT * FROM m_money WHERE kind IN ('payout','cash_in') AND void_at IS NULL ORDER BY id DESC LIMIT 30").fetchall()
+        fees = {s["id"]: fee_view(core, terms_of(c, s["id"]), s["fee_pct"]) for s in shops}
+        tg = core.demand
+        alerts_on = bool(tg.TG_TOKEN and tg._tg_chat(tg.settings(c)))
     rider_names = {r["id"]: r["name"] for r in riders}
     shop_names = {s["id"]: s["name"] for s in shops}
     tone = {"placed": "a", "accepted": "a", "ready": "a", "picked": "a", "delivered": "g", "cancelled": "r", "new": "a", "rejected": "r"}
@@ -1099,9 +1225,23 @@ def render_admin(core):
     def tag(s):
         return '<span class="tag %s">%s</span>' % (tone.get(s, ""), esc(s))
 
+    late = ago_utc(ANSWER_SECS)
+
+    def shop_tag(o, s):  # a shop that has gone quiet on an order stands out
+        if s["status"] == "new" and o["status"] != "cancelled" and o["created_at"] <= late:
+            return '<span class="tag r">no answer</span> <a href="tel:%s">call %s</a>' % (esc(s["phone"]), esc(s["phone"]))
+        return tag(s["status"])
+
+    def fee_text(f):
+        if not f["free"]:
+            return "%g%%" % f["after"]
+        day = datetime.strptime(f["last"], "%Y-%m-%d") if f["last"] else None
+        until = "until %d %s" % (day.day, day.strftime("%b %Y")) if day else "for %d days from the first order" % f["days"]
+        return "0%% %s, then %g%%" % (until, f["after"])
+
     order_rows = ""
     for o in orders:
-        shops_txt = "<br>".join("%s %s · Rs %s%s" % (esc(s["name"]), tag(s["status"]), "{:,.0f}".format(s["packed_total"] if s["packed_total"] is not None else s["subtotal"]),
+        shops_txt = "<br>".join("%s %s · Rs %s%s" % (esc(s["name"]), shop_tag(o, s), "{:,.0f}".format(s["packed_total"] if s["packed_total"] is not None else s["subtotal"]),
                                                       (" · PIN " + esc(s["pin"])) if s["status"] in ("accepted", "ready") else "") for s in o["shops"])
         opts = '<option value="">No rider</option>' + "".join('<option value="%d"%s>%s</option>' % (r["id"], " selected" if r["id"] == o["rider_id"] else "", esc(r["name"])) for r in riders if r["active"])
         live = o["status"] not in ("delivered", "cancelled")
@@ -1115,11 +1255,12 @@ def render_admin(core):
                           "{:,.0f}".format(o["total"]), "fee %g, %s%s" % (o["delivery_fee"], "tip %g, " % o["tip"] if o["tip"] else "", o["pay_mode"]),
                           esc(rider_names.get(o["rider_id"], "No rider yet")), esc(o["code"]), actions))
     shop_rows = "".join(
-        "<tr><td><b>%s</b>%s<br><span class=muted>%s · %s</span></td><td>%s<br><span class=muted>%s</span></td><td class=num>%d</td><td>%s</td><td>%s %s %s %s</td></tr>"
+        "<tr><td><b>%s</b>%s<br><span class=muted>%s · %s</span></td><td>%s<br><span class=muted>%s</span></td><td>%s</td><td class=num>%d</td><td>%s</td><td>%s %s %s %s %s</td></tr>"
         % (esc(s["name"]), " <span class=tag>demo</span>" if s["demo"] else "", esc(s["kind"]), esc(s["area"]), esc(s["phone"]), esc(s["address"] or ""),
-           s["n_items"], tag("open" if s["is_open"] else "closed") if s["active"] else tag("off"),
+           esc(fee_text(fees[s["id"]])), s["n_items"], tag("open" if s["is_open"] else "closed") if s["active"] else tag("off"),
            '<button class=l data-act=shop_open data-id=%d data-on=%s>%s</button>' % (s["id"], "0" if s["is_open"] else "1", "Close" if s["is_open"] else "Open"),
            '<button class=l data-act=shop_pin data-id=%d data-ask="New 4 to 6 digit PIN for this shop">New PIN</button>' % s["id"],
+           '<button class=l data-act=shop_free data-id=%d data-field=free_days data-ask="Days with no fee, counted from this shop\'s first order (0 to 365)">Free days</button>' % s["id"],
            '<button class=l data-act=starter_items data-id=%d data-confirm="Add the starter items for this kind of shop?">Add starter items</button>' % s["id"],
            '<button class=l data-act=shop_active data-id=%d data-on=%s>%s</button>' % (s["id"], "0" if s["active"] else "1", "Turn off" if s["active"] else "Turn on"))
         for s in shops)
@@ -1165,8 +1306,8 @@ def render_admin(core):
 <meta name="robots" content="noindex"><title>FrescoKart shops admin</title><style>%s%s</style>
 <header><b>FrescoKart shops pilot</b><span><a href="/admin">Kit orders</a><a href="/market/">Customer app</a><a href="/partner/">Shop app</a><a href="/rider/">Rider app</a></span></header>
 <main>
-<div class="note">Pilot settings: delivery Rs %g for one shop, Rs %g more for each extra shop, free over Rs %g; shop fee %g%%; rider pay Rs %g a trip plus Rs %g for each extra pickup; areas %s. These are examples. Change them with the FK_M_ settings in Vercel.</div>
-<h2>Orders</h2>%s
+<div class="note">Pilot settings: delivery Rs %g for one shop, Rs %g more for each extra shop, free over Rs %g; shop fee %g%%, free for a new shop's first %d days; rider pay Rs %g a trip plus Rs %g for each extra pickup; areas %s. These are examples. Change them with the FK_M_ settings in Vercel.</div>
+<h2>Orders</h2><p class="muted">%s</p>%s
 <h2>Money to settle</h2><p class="muted">%s Pay from your bank or UPI app first, then press "Mark paid".</p>%s
 <h2>UPI payments to check</h2>%s
 <h2>Recent payments</h2>%s
@@ -1174,7 +1315,7 @@ def render_admin(core):
 <form class="row" data-action="add_shop">
 <label>Shop name<input name="name" required></label><label>Kind<select name="kind">%s</select></label><label>Area<select name="area">%s</select></label>
 <label>Address<input name="address"></label><label>Owner's mobile<input name="phone" required inputmode="tel"></label><label>PIN for the app<input name="pin" required inputmode="numeric" maxlength="6"></label>
-<label>Fee %%<input name="fee_pct" value="%g" inputmode="decimal" style="min-width:60px;width:70px"></label><label>Min. order Rs<input name="min_order" value="0" inputmode="numeric" style="min-width:60px;width:80px"></label>
+<label>Fee %%<input name="fee_pct" value="%g" inputmode="decimal" style="min-width:60px;width:70px"></label><label>Free days<input name="free_days" value="%d" inputmode="numeric" style="min-width:60px;width:80px"></label><label>Min. order Rs<input name="min_order" value="0" inputmode="numeric" style="min-width:60px;width:80px"></label>
 <label>FSSAI number<input name="fssai"></label><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="starter" checked style="min-width:0">Add starter items</label>
 <button class=b>Add shop</button></form>
 <h2>Riders</h2>%s
@@ -1185,13 +1326,15 @@ def render_admin(core):
 <p><button class=l data-act=demo_add>Add demo shops and rider</button> <button class=l data-act=demo_remove data-confirm="Delete every demo shop, demo rider and demo order?">Remove demo data</button></p>
 <p class="muted">Times are in IST. The page refreshes every 30 seconds.</p>
 </main><script>%s</script></html>""" % (
-        core.ADMIN_CSS, ADMIN_EXTRA_CSS, DELIVERY_FEE, EXTRA_SHOP_FEE, FREE_DELIVERY_OVER, SHOP_FEE_PCT, RIDER_TRIP_PAY, RIDER_EXTRA_PICKUP,
+        core.ADMIN_CSS, ADMIN_EXTRA_CSS, DELIVERY_FEE, EXTRA_SHOP_FEE, FREE_DELIVERY_OVER, SHOP_FEE_PCT, FREE_DAYS, RIDER_TRIP_PAY, RIDER_EXTRA_PICKUP,
         esc(", ".join(AREAS)),
+        "If a shop does not answer in %s, FrescoKart sends you a Telegram." % ("%d minutes" % (ANSWER_SECS // 60) if ANSWER_SECS >= 120 and ANSWER_SECS % 60 == 0 else "%d seconds" % ANSWER_SECS) if alerts_on
+        else 'Telegram is not connected, so nobody is told when a shop does not answer. Connect it in <a href="/admin/leads#setup">Setup</a>.',
         table(["Order", "Status", "Customer", "Shops", "Total", "Rider", ""], order_rows, "No shop orders yet."),
         upi_note, table(["Who", "You owe them", "Cash they hold for you", ""], due_rows, "Nothing to settle."),
         table(["Order", "Amount", "Rider and time", ""], upi_rows, "No UPI payments waiting to be checked."),
         table(["Time", "Who", "Amount", "Reference", ""], paid_rows, "No payments recorded yet."),
-        table(["Shop", "Owner", "Items", "Status", ""], shop_rows, "No shops yet. Add the first one below."),
-        kind_opts, area_opts, SHOP_FEE_PCT,
+        table(["Shop", "Owner", "Fee", "Items", "Status", ""], shop_rows, "No shops yet. Add the first one below."),
+        kind_opts, area_opts, SHOP_FEE_PCT, FREE_DAYS,
         table(["Rider", "Mobile", "Status", ""], rider_rows, "No riders yet."),
         DEMO_PIN, DEMO_PIN, ADMIN_MARKET_JS)
