@@ -43,9 +43,10 @@ from datetime import datetime, timedelta, timezone
 
 try:
     from .kerala_places import DATA as PLACES
-    from . import team
+    from . import admin_shell, team
 except ImportError:
     from kerala_places import DATA as PLACES
+    import admin_shell
     import team
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -1133,12 +1134,9 @@ def export_csv(core):
 
 
 def render_admin(core, who):
-    try:  # the page lives in its own file so this one stays readable
-        from .demand_admin import PAGE
-    except ImportError:
-        from demand_admin import PAGE
     me = json.dumps(team.public(who)).replace("<", "\\u003c")  # a name cannot close the script tag
-    return PAGE.replace("/*ME*/", me).replace("/*PAGES*/", team.pages_json()).replace("/*STATUSES*/", json.dumps(STATUSES)).replace("/*DISTRICTS*/", json.dumps(PLACES["districts"], ensure_ascii=False))
+    page = admin_shell.with_menu(admin_shell.demand_admin.PAGE, who)  # the page itself is in demand_admin.py
+    return page.replace("/*ME*/", me).replace("/*PAGES*/", team.pages_json()).replace("/*STATUSES*/", json.dumps(STATUSES)).replace("/*DISTRICTS*/", json.dumps(PLACES["districts"], ensure_ascii=False))
 
 
 def admin(h, core, method, sub, who):
@@ -1146,9 +1144,7 @@ def admin(h, core, method, sub, who):
     if sub == "" and method in ("GET", "HEAD"):
         if not team.may_call(who, "dash"):
             return h.go_start(who)
-        csp = (core.ADMIN_CSP.replace("default-src 'none';", "default-src 'none'; img-src 'self' data:; font-src https://fonts.gstatic.com;")
-               .replace("style-src 'unsafe-inline'", "style-src 'unsafe-inline' https://fonts.googleapis.com"))  # QR codes are data: images
-        return h.send_bytes(200, "text/html; charset=utf-8", render_admin(core, who).encode("utf-8"), method == "HEAD", csp=csp)
+        return h.send_bytes(200, "text/html; charset=utf-8", render_admin(core, who).encode("utf-8"), method == "HEAD", csp=admin_shell.csp(core))
     if sub == "export.csv" and method in ("GET", "HEAD"):
         if not team.allowed(who, "people", "edit"):
             return h.not_allowed()

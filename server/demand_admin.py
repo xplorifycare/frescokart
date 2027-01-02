@@ -485,8 +485,8 @@ BODY = r"""
 </defs></svg>
 <a class="skip" href="#main" id="skip">Skip to the page</a>
 <header class="top">
-  <a class="brand" href="#today" aria-label="FrescoKart admin, today"><img src="/img/symbol-colour.svg" alt="" width="28" height="28"><span>Fresco<span class="k">Kart</span></span></a>
-  <div class="top-end"><a class="live" id="lab" href="/admin/leads/model" style="text-decoration:none;color:var(--green);font-weight:800">Money lab</a><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
+  <div class="top-a"><a class="brand" href="#today" aria-label="FrescoKart admin, today"><img src="/img/symbol-colour.svg" alt="" width="28" height="28"><span class="wm">Fresco<span class="k">Kart</span></span></a><!--AREAS--></div>
+  <div class="top-end"><span class="live" id="live"><i></i><span id="liveText">Connecting…</span></span>
     <button type="button" class="add" id="add_open" aria-label="Add someone"><svg class="i"><use href="#i-plus"/></svg><span>Add someone</span></button></div>
 </header>
 <nav class="tabs" id="tabs" aria-label="Pages"><i class="tab-dot" id="tab_dot"></i>
@@ -1284,7 +1284,7 @@ $("tm_copy").addEventListener("click",function(){copy($("tm_login").textContent,
 (function(){
   each(document.querySelectorAll("#tabs a"),function(a){if(!see(a.getAttribute("href").slice(1)))a.remove()});
   $("tabs").style.gridTemplateColumns="repeat("+VIEWS.length+",1fr)";$("tabs").hidden=VIEWS.length<2;
-  $("lab").hidden=!see("lab");$("near_all").hidden=!see("places");
+  $("near_all").hidden=!see("places");
   each(document.querySelectorAll("[data-page]"),function(a){if(!see(a.getAttribute("data-page")))a.remove()});
   $("others").hidden=see("setup")||!$("others").children.length;
   document.querySelector(".brand").setAttribute("href","#"+VIEWS[0]);

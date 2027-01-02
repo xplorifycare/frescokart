@@ -26,11 +26,9 @@ Settings (environment variables, all optional when running locally):
   The /join waiting list has its own settings (Telegram alerts): see server/demand.py.
 """
 import argparse
-import base64
 import csv
 import hashlib
 import hmac
-import html
 import io
 import json
 import os
@@ -48,13 +46,16 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit, urlunsplit
 
 try:  # imported as server.app (Vercel) or run as a script (python server/app.py)
-    from . import demand, market, model_admin, team
+    from . import admin_shell, demand, kit_admin, market, market_admin, model_admin, team
 except ImportError:
+    import admin_shell
     import demand
+    import kit_admin
     import market
+    import market_admin
     import model_admin
     import team
 
@@ -536,130 +537,6 @@ def export_csv(kind):
     return ("﻿" + out.getvalue()).encode("utf-8")
 
 
-ADMIN_CSS = """
-:root{--green:#006B48;--ink:#0E1F17;--muted:#5E6B63;--line:#E1E8E3;--bg:#F5F8F5;--orange:#C8380A}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--green);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-header b{font-size:20px;letter-spacing:-.02em}header a{color:#fff;opacity:.9;margin-left:14px;font-size:14px}
-main{max-width:1280px;margin:0 auto;padding:24px}
-h2{font-size:18px;margin:34px 0 12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
-.card b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.card span{color:var(--muted);font-size:13px}
-.wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:auto}
-table{border-collapse:collapse;width:100%;min-width:720px}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
-th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:#FAFCFA;position:sticky;top:0}
-tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums}
-.muted{color:var(--muted);font-size:13px}
-.pill{display:inline-block;padding:2px 9px;border-radius:999px;background:#E8F3EC;color:var(--green);font-size:12px;font-weight:600}
-select{font:inherit;padding:5px 8px;border:1px solid #C9D3CC;border-radius:8px;background:#fff}
-select.flash{outline:3px solid #A8E63D}
-.wa{display:inline-block;margin-top:4px;color:#0F7A3E;font-weight:600;text-decoration:none}
-.empty{padding:22px;color:var(--muted)}
-"""
-
-ADMIN_JS = """
-document.addEventListener("change",function(e){
-  var s=e.target.closest("select[data-id]");if(!s)return;
-  fetch("/admin/status",{method:"POST",headers:{"Content-Type":"application/json","X-FK-Admin":"1"},
-    body:JSON.stringify({id:+s.dataset.id,status:s.value})})
-  .then(function(r){return r.json()}).then(function(j){
-    if(!j.ok){alert("Could not save: "+(j.error||"error"));return}
-    s.classList.add("flash");setTimeout(function(){s.classList.remove("flash")},900)})
-  .catch(function(){alert("Could not reach the server.")});
-});
-"""
-
-
-def render_admin():
-    esc = html.escape
-    with closing(db()) as c:
-        pre = c.execute("SELECT * FROM preorders ORDER BY id DESC LIMIT 300").fetchall()
-        leads = c.execute("SELECT * FROM leads ORDER BY id DESC LIMIT 200").fetchall()
-        n_pre = c.execute("SELECT COUNT(*) FROM preorders WHERE status!='spam'").fetchone()[0]
-        n_new = c.execute("SELECT COUNT(*) FROM preorders WHERE status='new'").fetchone()[0]
-        value = c.execute("SELECT COALESCE(SUM(total),0) FROM preorders WHERE status NOT IN ('spam','cancelled')").fetchone()[0]
-        n_leads = c.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
-        n_votes = c.execute("SELECT COUNT(*) FROM area_votes").fetchone()[0]
-        areas, camps = {}, {}
-        for r in c.execute("SELECT area, COUNT(*) AS n FROM area_votes GROUP BY area"):
-            areas.setdefault(r["area"], {})["votes"] = r["n"]
-        for r in c.execute("SELECT area, COUNT(*) AS n FROM leads GROUP BY area"):
-            areas.setdefault(r["area"], {})["leads"] = r["n"]
-        for r in c.execute("SELECT area, COUNT(*) AS n, SUM(total) AS v FROM preorders WHERE status!='spam' GROUP BY area"):
-            areas.setdefault(r["area"], {}).update(orders=r["n"], value=r["v"] or 0)
-        for table, key in (("area_votes", "votes"), ("leads", "leads"), ("preorders", "orders")):
-            where = " WHERE status!='spam'" if table == "preorders" else ""
-            for r in c.execute("SELECT campaign, COUNT(*) AS n FROM %s%s GROUP BY campaign" % (table, where)):
-                camps.setdefault(r["campaign"] or "direct", {})[key] = r["n"]
-
-    def n(d, k):
-        return d.get(k, 0) or 0
-
-    area_rows = "".join(
-        "<tr><td>%s</td><td class=num>%d</td><td class=num>%d</td><td class=num>%d</td><td class=num>Rs %s</td></tr>"
-        % (esc(a), n(v, "votes"), n(v, "leads"), n(v, "orders"), "{:,.0f}".format(n(v, "value")))
-        for a, v in sorted(areas.items(), key=lambda kv: -(n(kv[1], "votes") + n(kv[1], "leads") + 3 * n(kv[1], "orders"))))
-    camp_rows = "".join(
-        "<tr><td>%s</td><td class=num>%d</td><td class=num>%d</td><td class=num>%d</td></tr>"
-        % (esc(k), n(v, "votes"), n(v, "leads"), n(v, "orders"))
-        for k, v in sorted(camps.items(), key=lambda kv: -(n(kv[1], "votes") + n(kv[1], "leads") + 3 * n(kv[1], "orders"))))
-
-    def wa_link(phone, text):
-        return "https://wa.me/%s?text=%s" % (re.sub(r"\D", "", phone), quote(text))
-
-    pre_rows = ""
-    for r in pre:
-        ref = "FK-%06d" % r["id"]
-        opts = "".join('<option%s>%s</option>' % (" selected" if s == r["status"] else "", s) for s in STATUSES)
-        msg = "Hi %s, this is FrescoKart about your order %s. Please confirm your delivery address so we can send it out." % (r["name"] or "there", ref)
-        extra = " ".join(x for x in (r["address"], r["notes"]) if x)
-        pre_rows += ("<tr><td><b>%s</b><br><span class=muted>%s</span></td><td><select data-id=%d>%s</select></td>"
-                     "<td>%s<br>%s<br><a class=wa href=\"%s\" target=_blank rel=noopener>WhatsApp</a></td><td>%s</td><td>%s</td>"
-                     "<td class=num>Rs %s</td><td>%s<br><span class=muted>%s</span></td></tr>"
-                     % (ref, esc(to_ist(r["created_at"])), r["id"], opts, esc(r["name"] or "No name"), esc(r["phone"]),
-                        esc(wa_link(r["phone"], msg), quote=True), esc(r["area"]), esc(items_text(json.loads(r["items_json"]))),
-                        "{:,.0f}".format(r["total"]), esc(extra), esc(r["campaign"] or "direct")))
-    lead_rows = "".join(
-        "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(to_ist(r["created_at"])), esc(r["phone"]), esc(r["area"]), esc(r["campaign"] or "direct"))
-        for r in leads)
-
-    numeric = {"Votes", "Sign-ups", "Orders", "Value", "Total"}
-
-    def table(head, rows, empty):
-        if not rows:
-            return '<div class="wrap"><div class=empty>%s</div></div>' % empty
-        heads = "".join("<th%s>%s</th>" % (" class=num" if h in numeric else "", h) for h in head)
-        return '<div class="wrap"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (heads, rows)
-
-    return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>FrescoKart admin</title><style>%s</style>
-<header><b>FrescoKart admin</b><span><a href="/admin/export.csv">Orders CSV</a><a href="/admin/export.csv?type=leads">Sign-ups CSV</a><a href="/admin/export.csv?type=votes">Area votes CSV</a><a href="/">View site</a></span></header>
-<main>
-<div class="cards">
-<div class="card"><b>%d</b><span>Orders (%d new)</span></div>
-<div class="card"><b>Rs %s</b><span>Order value</span></div>
-<div class="card"><b>%d</b><span>Area sign-ups with a number</span></div>
-<div class="card"><b>%d</b><span>Area votes</span></div>
-</div>
-<h2>Demand by area</h2>
-%s
-<h2>Ads and sources</h2>
-%s
-<h2>Orders</h2>
-%s
-<h2>Area sign-ups</h2>
-%s
-<p class="muted">Times are in IST. Votes count one per visitor per area per day. Order totals are what the visitor's page calculated, so confirm prices by message.</p>
-</main><script>%s</script></html>""" % (
-        ADMIN_CSS, n_pre, n_new, "{:,.0f}".format(value), n_leads, n_votes,
-        table(["Area", "Votes", "Sign-ups", "Orders", "Value"], area_rows, "Nothing yet."),
-        table(["Source or campaign", "Votes", "Sign-ups", "Orders"], camp_rows, "Nothing yet."),
-        table(["Ref", "Status", "Customer", "Area", "Items", "Total", "Notes and source"], pre_rows, "No orders yet."),
-        table(["When", "Phone", "Area", "Source"], lead_rows, "No sign-ups yet."), ADMIN_JS)
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "FrescoKart"
     sys_version = ""
@@ -791,15 +668,15 @@ class Handler(BaseHTTPRequestHandler):
         if sub == "" and method in ("GET", "HEAD"):
             if not team.allowed(who, "shops"):
                 return self.go_start(who)
-            return self.send_bytes(200, "text/html; charset=utf-8", team.dress(market.render_admin(CORE), who, "shops").encode("utf-8"),
-                                   method == "HEAD", csp=ADMIN_CSP)
+            return self.send_bytes(200, "text/html; charset=utf-8", market_admin.render_admin(CORE, who).encode("utf-8"),
+                                   method == "HEAD", csp=admin_shell.csp(CORE))
         if sub == "shop" and method in ("GET", "HEAD"):  # one shop: its details and its price list
             if not team.allowed(who, "shops"):
                 return self.go_start(who)
             sid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
-            page = market.render_shop(CORE, int(sid) if sid.isdigit() and len(sid) < 12 else 0, team.allowed(who, "shops", "edit"))
-            return self.send_bytes(200 if page else 404, "text/html; charset=utf-8", team.dress(page or market.NO_SHOP, who, "shops").encode("utf-8"),
-                                   method == "HEAD", csp=ADMIN_CSP)
+            page = market_admin.render_shop(CORE, int(sid) if sid.isdigit() and len(sid) < 12 else 0, who)
+            return self.send_bytes(200 if page else 404, "text/html; charset=utf-8", (page or market_admin.no_shop(who)).encode("utf-8"),
+                                   method == "HEAD", csp=admin_shell.csp(CORE))
         if sub == "api" and method == "POST":
             if not team.allowed(who, "shops", "edit"):
                 return self.not_allowed()
@@ -902,8 +779,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/admin" and method in ("GET", "HEAD"):
             if not team.allowed(who, "orders"):
                 return self.go_start(who)
-            return self.send_bytes(200, "text/html; charset=utf-8", team.dress(render_admin(), who, "orders").encode("utf-8"),
-                                   method == "HEAD", csp=ADMIN_CSP)
+            return self.send_bytes(200, "text/html; charset=utf-8", kit_admin.render(CORE, who).encode("utf-8"),
+                                   method == "HEAD", csp=admin_shell.csp(CORE))
         if path in ("/admin/export.csv", "/admin/status") and not team.allowed(who, "orders", "edit"):
             return self.not_allowed()
         if path == "/admin/export.csv" and method in ("GET", "HEAD"):

@@ -156,26 +156,6 @@ def trim(d, who):
     return d
 
 
-def look_only(page):
-    """The two older admin pages for someone who may only look: the same tables without buttons, menus, forms and downloads."""
-    page = re.sub(r'<form class="row".*?</form>|<button\b.*?</button>|<h2>Demo data</h2>.*?</p>\s*<p>.*?</p>|<a href="/admin/export\.csv[^"]*">[^<]*</a>',
-                  "", page, flags=re.S)
-    page = re.sub(r"<select data-id=.*?</select>", lambda m: (re.search(r"<option selected>([^<]*)", m.group(0)) or ["", ""])[1], page, flags=re.S)
-    return re.sub(r"<select\b.*?</select>", "", page, flags=re.S)
-
-
-def dress(page, who, key):
-    """Fits one of the two older pages to the person: view only if that is all they have, and no links they cannot open."""
-    if not allowed(who, key, "edit"):
-        page = look_only(page)
-        page = page.replace("<main>", '<main><p class="muted" style="margin-top:14px"><b>View only.</b> The main admin decides who can change things here.</p>', 1)
-    if not allowed(who, "orders"):
-        page = page.replace('<a href="/admin">Kit orders</a>', "")
-    if any(allowed(who, p) for p in LEADS_PAGES):
-        page = page.replace("</b><span>", '</b><span><a href="/admin/leads">Sign-ups admin</a>', 1)
-    return page
-
-
 # ---------- the main admin manages the team ----------
 
 def _clean_can(can):
